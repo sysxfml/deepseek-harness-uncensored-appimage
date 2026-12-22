@@ -1,19 +1,57 @@
 /** Cancellable request admission and stream settlement over a durable ledger. */
 import { setTimeout as delay } from 'node:timers/promises'
-import { isAgentLoopRequest, HarnessError } from '@deepseek-ai/dsh-llm'
+import { isAgentLoopRequest, HarnessError, observeUsageProgress } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { SpendLedger } from './ledger.ts'
 import { reserveCost, usageCost } from './pricing.ts'
-import type { SessionSpendUsage, SpendPauseId, SpendRate, SpendReservationId } from './types.ts'
-import type { SessionEvent, SessionLogOffset } from '@deepseek-ai/dsh-session'
-import { sessionSpendUsage, type SessionSpendLog } from './session-usage.ts'
+import type { SpendLive, SpendPauseId, SpendRate, SpendReservationId } from './types.ts'
 
 /** One process's admission waiters and active requests; the ledger coordinates other processes. */
 export class SpendGate {
   private readonly lifetime = new AbortController()
   private readonly active = new Set<Promise<void>>()
   private waiters = 0
+  private readonly readers = new Set<() => SpendLive | undefined>()
+
+  /**
+   * Collect current provider observations without triggering model calls.
+   * @returns In-flight rates for sessions with intermediate counters.
+   */
+  liveUsage(): SpendLive[] {
+    const readings: SpendLive[] = []
+    for (const read of this.readers) {
+      const value = read()
+      if (value) readings.push(value)
+    }
+    return readings
+  }
+
+  private async * observed(request: GenerateOptions<string>, next: () => AsyncIterable<StreamChunk>): AsyncGenerator<StreamChunk> {
+    const { sessionId, provider, model } = request
+    if (!sessionId || request.purpose !== undefined) { yield* next(); return }
+    using progress = observeUsageProgress(request)
+    const rate = this.rates.find(r => r.providers.includes(provider) && r.models.includes(model))
+    const start = Date.now()
+    let first: number | undefined
+    const read = (): SpendLive | undefined => {
+      const reading = progress.current
+      if (!reading || !reading.usage.outputTokens || first === undefined || reading.time <= first) return
+      return {
+        sessionId, time: reading.time,
+        tokensPerSecond: reading.usage.outputTokens * 1000 / (reading.time - first),
+        costPerMinute: rate && reading.time > start ? Math.round(usageCost(rate, reading.usage) * 60_000 / (reading.time - start)) : null,
+      }
+    }
+    this.readers.add(read)
+    try {
+      for await (const chunk of next()) {
+        if (first === undefined && (chunk.type === 'text-delta' || chunk.type === 'reasoning-delta'
+          || chunk.type === 'tool-call-delta')) first = Date.now()
+        yield chunk
+      }
+    } finally { this.readers.delete(read) }
+  }
   /**
    * Bind admission to a shared ledger and its conversation recovery policy.
    * @param ledger - Owned shared ledger.
@@ -21,22 +59,10 @@ export class SpendGate {
    * @param pollMs - Cross-process admission polling interval.
    * @param canRecover - Whether a lifecycle provider owns this live conversation.
    */
-  constructor(readonly ledger: SpendLedger, private readonly rates: readonly SpendRate[], private readonly pollMs: number,
+  constructor(readonly ledger: SpendLedger, readonly rates: readonly SpendRate[], private readonly pollMs: number,
     private readonly canRecover: (id: SessionId) => boolean) {}
   /** Locally waiting requests, excluding requests already sent to a provider. */
   get waiting(): number { return this.waiters }
-
-  /**
-   * Estimate recorded responses independently of the limit switch.
-   * @param events - This Session's durable history.
-   * @param inheritedEventCount - Exact inherited prefix length from the same observation.
-   * @param related - Native side histories owned by this conversation.
-   * @returns Response and retry estimates at configured rates.
-   */
-  sessionUsage(events: readonly SessionEvent[], inheritedEventCount: SessionLogOffset,
-    related: readonly SessionSpendLog[]): SessionSpendUsage {
-    return sessionSpendUsage(events, this.rates, inheritedEventCount, related)
-  }
 
   private async admit(cost: number, signal?: AbortSignal, onWait?: () => void): Promise<SpendReservationId | undefined> {
     const combined = signal === undefined ? this.lifetime.signal : AbortSignal.any([signal, this.lifetime.signal])
@@ -81,7 +107,7 @@ export class SpendGate {
       ? request.sessionId : undefined
     let pauseId: SpendPauseId | undefined
     try {
-      if (this.ledger.snapshot().preferences.enabledPeriods.length === 0) { yield* next(); return }
+      if (this.ledger.snapshot().preferences.enabledPeriods.length === 0) { yield* this.observed(request, next); return }
       const rate = this.rate(request.provider, request.model)
       const cost = reserveCost(rate, request.maxTokens)
       id = await this.admit(cost, request.signal, () => {
@@ -92,7 +118,7 @@ export class SpendGate {
       request.signal?.throwIfAborted()
       let usage: TokenUsage | undefined
       dispatched = true
-      for await (const chunk of next()) {
+      for await (const chunk of this.observed(request, next)) {
         if (chunk.type === 'usage') usage = chunk.usage
         if (chunk.type === 'finish' && id !== undefined) {
           const finished = chunk.reason.kind === 'stop' || chunk.reason.kind === 'tool-calls' || chunk.reason.kind === 'max-tokens'

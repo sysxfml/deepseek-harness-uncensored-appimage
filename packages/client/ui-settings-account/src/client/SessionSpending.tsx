@@ -36,7 +36,10 @@ PropsRuntime<'conversation.composer.dock'> & InjectFace<SpendingInjected> & Prop
   const [revision, refresh] = useState(0)
   // A side conversation is billed to the conversation it was opened from: the
   // footer reports the parent's total instead of opening a second bill.
-  const parentId = useSessions(list => list.byId[sessionId]?.parentId)
+  const parentId = useSessions((list) => {
+    const entry = list.byId[sessionId]
+    return entry?.origin === 'side' || entry?.projectionValues?.sessionListMetadata?.side !== undefined ? entry.parentId : undefined
+  })
   const billingId = parentId ?? sessionId
   // Earlier Hosts publish only the token meter and turn state.
   const costRevision = recorded ?? [
@@ -70,7 +73,7 @@ PropsRuntime<'conversation.composer.dock'> & InjectFace<SpendingInjected> & Prop
   const percent = nearest === undefined ? 0 : occupancy(nearest)
   const shownPercent = percent < 100 ? Math.min(99, Math.round(percent)) : Math.round(percent)
   const nearestLabel = nearest === undefined ? '—' : `${nearest.period} ${shownPercent}%`
-  return <div className={css.pills}>
+  return <div className={css.pills} data-composer-budget>
     <StatPopover title={t('spending.sessionCost')} label={label} icon={<ExpenseIcon />} onOpen={() => { refresh(value => value + 1) }}>
       {cost === undefined ? <p className={css.hint}>{t(result.status === 'failed' ? 'spending.sessionFailed' : 'spending.loading')}</p> : <>
         <div className={css.total}>{label}</div>

@@ -5,15 +5,18 @@ import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import { AboutDialog } from '../src/client/AboutDialog.tsx'
 import { en, zh } from '../src/client/locales.ts'
 
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs() })
+afterEach(() => { cleanup(); localStorage.removeItem('dshu.update.github.retry'); vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 
 it.each([en, zh])('retains a rate limit across closing and reopens manual checking after its deadline', async (locale) => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-11-16T10:00:00Z'))
   vi.stubEnv('DSH_CLIENT_FORK_VERSION', '2026.11.16.3')
   const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'retry-after': '60' } }))
-    .mockResolvedValueOnce(Response.json([]))
-  vi.stubGlobal('fetch', fetcher)
+    .mockResolvedValueOnce(Response.json({ tag_name: 'v2026.11.16.3', prerelease: false,
+      html_url: 'https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.11.16.3' }))
+  const archive = vi.fn(async () => new Response('not available', { status: 404 }))
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => url.startsWith('https://raw.githubusercontent.com/')
+    ? archive() : fetcher(url, init))
   const props = { t: makeTranslate(locale), close: vi.fn() }
   let view: ReturnType<typeof render>
   await act(async () => { view = render(<AboutDialog {...props} />) })
@@ -30,7 +33,8 @@ it.each([en, zh])('retains a rate limit across closing and reopens manual checki
   expect(fetcher).toHaveBeenCalledTimes(1)
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: locale.aboutCheck })) })
   expect(fetcher).toHaveBeenCalledTimes(2)
-  expect(screen.getByText(locale.aboutNoRelease)).toBeTruthy()
+  expect(archive).toHaveBeenCalledTimes(1)
+  expect(screen.getByText(locale.aboutLatest)).toBeTruthy()
 })
 
 it.each([en, zh])('distinguishes a forbidden check from a proven rate limit', async (locale) => {
@@ -97,12 +101,14 @@ it.each([en, zh])('shows the maintainer and separates product and foundation ver
   expect(screen.getByText('0.1.0')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'REA 6.10.1' }).getAttribute('href')).toBe('https://github.com/morluto/rea')
   expect(screen.getByRole('link', { name: 'd74549e495c5' }).getAttribute('href')).toBe('https://github.com/morluto/rea/commit/d74549e495c58eb4a560279fd9f05508401ea0a0')
-  expect(screen.getByText(locale.aboutReaEngines)).toBeTruthy()
   expect(screen.getByRole('heading', { name: locale.aboutSeep })).toBeTruthy()
   expect(screen.getByRole('link', { name: '8d28320793ed' }).getAttribute('href'))
     .toBe('https://github.com/angusdevgo/Seep-Reverse-Lab/commit/8d28320793ed566b04634259217769cb9d5945de')
-  expect(screen.getByText(locale.aboutSeepNote.replace('{articles}', '294').replace('{notes}', '10').replace('{references}', '39'))).toBeTruthy()
   expect(screen.getByRole('link', { name: 'abc1234' }).getAttribute('href')).toMatch(/\/commit\/abc1234$/u)
+  expect(screen.queryAllByRole('tab')).toEqual([])
+  expect(screen.getByRole('heading', { name: locale.aboutSectionSource })).toBeTruthy()
+  expect(screen.getByText(locale.aboutReaEngines)).toBeTruthy()
+  expect(screen.getByText(locale.aboutSeepNote.replace('{articles}', '294').replace('{notes}', '10').replace('{references}', '39'))).toBeTruthy()
   expect(await screen.findByText(locale.aboutNoRelease)).toBeTruthy()
 })
 
@@ -111,6 +117,20 @@ it('fades in instead of resizing the 940px card', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json([])))
   render(<AboutDialog t={makeTranslate(en)} close={vi.fn()} />)
   expect(screen.getByRole('dialog').getAttribute('data-enter')).toBe('fade')
-  expect(screen.queryByRole('heading', { name: en.aboutSeep })).toBeNull()
+  expect(screen.queryAllByRole('tab')).toEqual([])
+  expect(screen.getByRole('heading', { name: en.aboutSectionSource })).toBeTruthy()
   expect(await screen.findByText(en.aboutNoRelease)).toBeTruthy()
+})
+
+it('opens the Desktop updater without querying GitHub again from About', async () => {
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  const openUpdates = vi.fn(async () => {})
+  render(<AboutDialog t={makeTranslate(zh)} close={vi.fn()} openUpdates={openUpdates} />)
+  fireEvent.click(screen.getByRole('button', { name: zh.aboutCheck }))
+  expect(openUpdates).toHaveBeenCalledOnce()
+  expect(fetch).not.toHaveBeenCalled()
+  openUpdates.mockRejectedValueOnce(new Error('offline'))
+  fireEvent.click(screen.getByRole('button', { name: zh.aboutCheck }))
+  expect((await screen.findByRole('alert')).textContent).toBe(zh.aboutFailed)
 })

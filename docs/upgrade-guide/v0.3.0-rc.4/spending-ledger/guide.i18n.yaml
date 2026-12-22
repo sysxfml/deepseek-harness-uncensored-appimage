@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.3.0-rc.4/spending-ledger/guide.md
+/:
+  en: 1c9b0b1ed3d186fb
+  zh: 8d2d09d9bf9ad00f
+/spending-ledger-schema-5:
+  en: 151297c576b07ba3
+  zh: 5e8ffd117367adca
+/spending-ledger-schema-5/change:
+  en: 108600a18850a939
+  zh: 238a7b3f06712a0a
+/spending-ledger-schema-5/migration:
+  en: b988587af688f0ff
+  zh: c1c3e70710e51cfb

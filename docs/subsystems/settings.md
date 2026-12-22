@@ -388,8 +388,9 @@ registerContinuation(handler: SpendContinuationHandler, capture: (id: SessionId)
 /**
  * Discard a conversation's saved continuation, including one awaiting restoration.
  * @param sessionId - Conversation whose pending continuation has been withdrawn.
+ * @param retainUsage - Keep receipts for a cleared side generation still in the parent bill.
  */
-async forgetSession(sessionId: SessionId): Promise<void>
+async forgetSession(sessionId: SessionId, retainUsage: boolean = false): Promise<void>
 
 /**
  * Read the durable ledger; initialization failures remain visible to every caller.
@@ -398,11 +399,26 @@ async forgetSession(sessionId: SessionId): Promise<void>
 @Remote async get(): Promise<SpendSnapshot>
 
 /**
+ * Read rolling occupancy independently of the current price schedule or retained sessions.
+ * @param period - Ledger window.
+ * @param start - Earliest desired timestamp, in milliseconds since the epoch.
+ * @returns Recorded occupancy changes, bounded to the last 30 days.
+ */
+@Remote async windowHistory(period: SpendPeriod, start: number): Promise<SpendWindowPoint[]>
+
+/**
  * Read recorded estimates for a conversation and all its side generations, even when limits are off.
  * @param sessionId - Conversation to inspect; only the application owner may read it.
  * @returns CNY estimate and bounded cumulative history, with missing usage or rates counted explicitly.
  */
 @Remote async sessionUsage(sessionId: SessionId): Promise<SessionSpendUsage>
+
+/**
+ * Read request-level costs for the application owner. Each page contains at most 500 rows.
+ * @param cursor - Resume a previous read at the named session and local offset.
+ * @returns Price estimates grouped by billing conversation, the next cursor, and unreadable session ids.
+ */
+@Remote async costPage(cursor?: SpendCursor): Promise<SpendReport>
 
 /**
  * Save user preferences across local processes.
@@ -445,7 +461,7 @@ async forgetSession(sessionId: SessionId): Promise<void>
 @Remote async reset(period?: SpendPeriod): Promise<SpendSnapshot>
 ```
 
-Types: [SessionId](core.md) · [SessionSpendUsage](../../packages/guard/spend-limit/README.md) · [SpendContinuationHandler](../../packages/guard/spend-limit/README.md) · [SpendPeriod](../../packages/guard/spend-limit/README.md) · [SpendPreferences](../../packages/guard/spend-limit/README.md) · [SpendSnapshot](../../packages/guard/spend-limit/README.md) · [SpendWindowUpdate](../../packages/guard/spend-limit/README.md)
+Types: [SessionId](core.md) · [SessionSpendUsage](../../packages/guard/spend-limit/README.md) · [SpendContinuationHandler](../../packages/guard/spend-limit/README.md) · [SpendCursor](../../packages/guard/spend-limit/README.md) · [SpendPeriod](../../packages/guard/spend-limit/README.md) · [SpendPreferences](../../packages/guard/spend-limit/README.md) · [SpendReport](../../packages/guard/spend-limit/README.md) · [SpendSnapshot](../../packages/guard/spend-limit/README.md) · [SpendWindowPoint](../../packages/guard/spend-limit/README.md) · [SpendWindowUpdate](../../packages/guard/spend-limit/README.md)
 
 Source: [`packages/guard/spend-limit/src/index.ts`](../../packages/guard/spend-limit/src/index.ts)
 
@@ -453,7 +469,7 @@ Source: [`packages/guard/spend-limit/src/index.ts`](../../packages/guard/spend-l
 
 ### `ctx.targetProtectionSettings` — `TargetProtectionSettings`
 
-Connect durable rules and verified transport readiness to owner settings and Security entry, and switch the guarded execution rows of this profile on and off for the owner.
+Connect durable rules and verified transport readiness to owner settings, and switch the guarded execution rows of this profile on and off for the owner.
 
 ```ts cordis-catalog
 /**

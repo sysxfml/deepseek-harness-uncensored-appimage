@@ -235,21 +235,21 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: '@Remote(\'securityEntryState\') securityEntryState(): SecurityEntryState',
-        description: 'Read the first-entry policy and the live protection state.',
+        description: 'Read the first-entry policy and the current acknowledgement.',
         parameters: [],
-        returns: 'Deployment policy, runtime acknowledgement, and provider status.',
+        returns: 'Deployment policy and runtime acknowledgement.',
       },
       {
         signature: '@Remote(\'beginSecurityEntry\') beginSecurityEntry(sessionId: SessionId, locale: SecurityEntryLocale): SecurityEntryChallenge',
         description: 'Open the first-entry challenge for one new main conversation.',
         parameters: [{ name: 'sessionId', description: 'Blank top-level conversation the confirmation belongs to.' }, { name: 'locale', description: 'Language of the declaration the Host will accept.' }],
-        returns: 'Single-use challenge with the current protection snapshot.',
+        returns: 'Single-use challenge with the required authorization declaration.',
         throws: ['RemoteError `security-entry/disabled` when this deployment does not require the acknowledgement.', 'RemoteError `security-entry/consumed` when this Host lifetime already acknowledged it.', 'RemoteError `security-entry/session` when the target is not a new main conversation.'],
       },
       {
         signature: '@Remote(\'confirmSecurityEntry\') confirmSecurityEntry(id: SecurityEntryChallengeId, sessionId: SessionId, declaration: string): SecurityEntryState',
         description: 'Record the Host-lifetime acknowledgement after the reading interval and any declaration.',
-        parameters: [{ name: 'id', description: 'Challenge returned by beginSecurityEntry.' }, { name: 'sessionId', description: 'Same conversation the challenge was opened for.' }, { name: 'declaration', description: 'Exact declaration the challenge issued, or empty when protection is enabled.' }],
+        parameters: [{ name: 'id', description: 'Challenge returned by beginSecurityEntry.' }, { name: 'sessionId', description: 'Same conversation the challenge was opened for.' }, { name: 'declaration', description: 'Exact declaration the challenge issued.' }],
         returns: 'Updated runtime state.',
       },
       {
@@ -4710,14 +4710,14 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   },
   {
     key: 'securityProtection',
-    summary: 'Optional protection backend a deployment may compose.',
-    description: 'Optional protection backend a deployment may compose.\n\nWithout a configured provider, the acknowledgement reports protection as unavailable. A provider must emit `security-protection/changed` after a status change.',
+    summary: 'Mounted backend that publishes status through security-protection/changed.',
+    description: 'Mounted backend that publishes status through security-protection/changed.',
     methods: [
       {
         signature: 'read(): SecurityProtectionStatus',
         description: 'Read backend-enforced protection availability.',
         parameters: [],
-        returns: 'Current runtime status; a thrown read is reported as unavailable.',
+        returns: 'Current runtime status of the guarded providers.',
       },
     ],
   },
@@ -5847,9 +5847,9 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'Cancelling, draining registration disposer.',
       },
       {
-        signature: 'async forgetSession(sessionId: SessionId): Promise<void>',
+        signature: 'async forgetSession(sessionId: SessionId, retainUsage: boolean = false): Promise<void>',
         description: 'Discard a conversation\'s saved continuation, including one awaiting restoration.',
-        parameters: [{ name: 'sessionId', description: 'Conversation whose pending continuation has been withdrawn.' }],
+        parameters: [{ name: 'sessionId', description: 'Conversation whose pending continuation has been withdrawn.' }, { name: 'retainUsage', description: 'Keep receipts for a cleared side generation still in the parent bill.' }],
       },
       {
         signature: '@Remote async get(): Promise<SpendSnapshot>',
@@ -5858,10 +5858,22 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'Shared limits, rolling totals and local waiters.',
       },
       {
+        signature: '@Remote async windowHistory(period: SpendPeriod, start: number): Promise<SpendWindowPoint[]>',
+        description: 'Read rolling occupancy independently of the current price schedule or retained sessions.',
+        parameters: [{ name: 'period', description: 'Ledger window.' }, { name: 'start', description: 'Earliest desired timestamp, in milliseconds since the epoch.' }],
+        returns: 'Recorded occupancy changes, bounded to the last 30 days.',
+      },
+      {
         signature: '@Remote async sessionUsage(sessionId: SessionId): Promise<SessionSpendUsage>',
         description: 'Read recorded estimates for a conversation and all its side generations, even when limits are off.',
         parameters: [{ name: 'sessionId', description: 'Conversation to inspect; only the application owner may read it.' }],
         returns: 'CNY estimate and bounded cumulative history, with missing usage or rates counted explicitly.',
+      },
+      {
+        signature: '@Remote async costPage(cursor?: SpendCursor): Promise<SpendReport>',
+        description: 'Read request-level costs for the application owner. Each page contains at most 500 rows.',
+        parameters: [{ name: 'cursor', description: 'Resume a previous read at the named session and local offset.' }],
+        returns: 'Price estimates grouped by billing conversation, the next cursor, and unreadable session ids.',
       },
       {
         signature: '@Remote async configure(preferences: SpendPreferences): Promise<SpendSnapshot>',
@@ -6448,8 +6460,8 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   },
   {
     key: 'targetProtectionSettings',
-    summary: 'Connect durable rules and verified transport readiness to owner settings and Security entry, and switch the guarded execution rows of this profile on and off for the owner.',
-    description: 'Connect durable rules and verified transport readiness to owner settings and Security entry, and switch the guarded execution rows of this profile on and off for the owner.',
+    summary: 'Connect durable rules and verified transport readiness to owner settings, and switch the guarded execution rows of this profile on and off for the owner.',
+    description: 'Connect durable rules and verified transport readiness to owner settings, and switch the guarded execution rows of this profile on and off for the owner.',
     methods: [
       {
         signature: '@Remote get(): TargetProtectionSettingsState',
@@ -7005,6 +7017,19 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Open one live stream Remote method without assuming a physical carrier.',
         parameters: [{ name: 'request', description: 'decoded endpoint, named wire arguments, and the Client uplink when the carrier has one.' }],
         returns: 'a cancellation-aware iterable over the business results.',
+      },
+    ],
+  },
+  {
+    key: 'uncensoredArmor',
+    summary: 'Read-only policy service published so downstream guards honor the same preset and session scope.',
+    description: 'Read-only policy service published so downstream guards honor the same preset and session scope.',
+    methods: [
+      {
+        signature: 'isAllowed(context: KernelAssemblyContext, layer: InjectionLayer = \'main\'): boolean',
+        description: 'Evaluate whether armor injection is active for one agent or session context.',
+        parameters: [{ name: 'context', description: 'agent or session assembly context.' }, { name: 'layer', description: 'injection layer to check; defaults to `\'main\'`.' }],
+        returns: 'true when the configured policy allows injection for that context.',
       },
     ],
   },
@@ -7581,9 +7606,9 @@ export const EVENT_API: readonly EventApiEntry[] = [
     name: 'agent-preset/security-entry',
     mode: 'emit',
     signature: '\'agent-preset/security-entry\'(state: SecurityEntryState): void',
-    summary: 'First-entry acknowledgement or live protection state changed.',
-    description: 'First-entry acknowledgement or live protection state changed.',
-    parameters: [{ name: 'state', description: 'Current deployment policy and protection state.' }],
+    summary: 'First-entry acknowledgement or policy changed.',
+    description: 'First-entry acknowledgement or policy changed.',
+    parameters: [{ name: 'state', description: 'Current deployment policy and acknowledgement.' }],
   },
   {
     name: 'agent-preset/selected',
@@ -9039,7 +9064,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'BalanceSidebarRange',
-    declaration: 'export type BalanceSidebarRange = \'1\' | \'7\' | \'30\';',
+    declaration: 'export type BalanceSidebarRange = \'0.5\' | \'1\' | \'7\' | \'15\' | \'30\';',
   },
   {
     name: 'BalanceSnapshot',
@@ -11310,6 +11335,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type IndexInjectionPlacement = \'head\' | \'body\';',
   },
   {
+    name: 'InjectionLayer',
+    declaration: 'export type InjectionLayer = \'main\' | \'boost\' | \'protocol\';',
+  },
+  {
     name: 'InspectOptions',
     declaration: 'export interface InspectOptions {\n    readonly registry?: Registry;\n}',
   },
@@ -11482,6 +11511,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type JsonValue = null | boolean | number | string | JsonValue[] | {\n    [key: string]: JsonValue;\n};',
   },
   {
+    name: 'KernelAssemblyContext',
+    declaration: 'export interface KernelAssemblyContext {\n    session?: {\n        id?: string;\n        header?: {\n            agentPreset?: string;\n        };\n    } | undefined;\n    agent?: {\n        ctx?: {\n            get?: (name: string) => unknown;\n        };\n        session?: {\n            id?: string;\n            header?: {\n                agentPreset?: string;\n            };\n        };\n    } | undefined;\n}',
+  },
+  {
     name: 'KnownSubagentCatalogFields',
     declaration: 'export type KnownSubagentCatalogFields = {\n    readonly mode: \'one-shot\';\n    readonly label?: string;\n} | {\n    readonly mode: \'external\';\n    readonly label?: string;\n    readonly name?: string;\n} | {\n    readonly mode: \'continuable\';\n    readonly label: string;\n    readonly name?: string;\n};',
   },
@@ -11575,7 +11608,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'LlmProviderInfo',
-    declaration: 'export interface LlmProviderInfo {\n    id: string;\n    name: string;\n}',
+    declaration: 'export interface LlmProviderInfo {\n    id: string;\n    name: string;\n    customEndpoint?: true;\n}',
   },
   {
     name: 'LlmReasoningEffortInfo',
@@ -12103,7 +12136,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ModelProviderGroup',
-    declaration: 'export interface ModelProviderGroup {\n    readonly id: string;\n    readonly name: string;\n    readonly models: readonly ModelCatalogModel[];\n}',
+    declaration: 'export interface ModelProviderGroup {\n    readonly customEndpoint?: true;\n    readonly id: string;\n    readonly name: string;\n    readonly models: readonly ModelCatalogModel[];\n}',
   },
   {
     name: 'ModelReasoning',
@@ -13323,7 +13356,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SecurityEntryChallenge',
-    declaration: 'export interface SecurityEntryChallenge {\n    readonly id: SecurityEntryChallengeId;\n    readonly waitMs: number;\n    readonly declaration: string;\n    readonly protection: SecurityProtectionStatus;\n}',
+    declaration: 'export interface SecurityEntryChallenge {\n    readonly id: SecurityEntryChallengeId;\n    readonly waitMs: number;\n    readonly declaration: string;\n}',
   },
   {
     name: 'SecurityEntryChallengeId',
@@ -13335,7 +13368,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SecurityEntryState',
-    declaration: 'export interface SecurityEntryState {\n    readonly required: boolean;\n    readonly preset: string;\n    readonly acknowledged: boolean;\n    readonly protection: SecurityProtectionStatus;\n}',
+    declaration: 'export interface SecurityEntryState {\n    readonly required: boolean;\n    readonly preset: string;\n    readonly acknowledged: boolean;\n}',
   },
   {
     name: 'SecurityProtectionCapability',
@@ -14558,6 +14591,22 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface SpendContinuationTarget {\n    readonly agent: Agent;\n    flush(): Promise<void>;\n}',
   },
   {
+    name: 'SpendCursor',
+    declaration: 'export interface SpendCursor {\n    sessionId: SessionId;\n    offset: number;\n}',
+  },
+  {
+    name: 'SpendKind',
+    declaration: 'export type SpendKind = \'answer\' | \'retry\' | \'prediction\' | \'memory\' | \'summary\' | \'title\' | \'search\';',
+  },
+  {
+    name: 'SpendLive',
+    declaration: 'export interface SpendLive {\n    sessionId: SessionId;\n    time: number;\n    tokensPerSecond: number | null;\n    costPerMinute: number | null;\n}',
+  },
+  {
+    name: 'SpendParts',
+    declaration: 'export interface SpendParts {\n    input: number;\n    cacheRead: number;\n    cacheWrite: number;\n    output: number;\n    search: number;\n}',
+  },
+  {
     name: 'SpendPauseClaim',
     declaration: 'export interface SpendPauseClaim {\n    readonly id: SpendPauseId;\n    readonly sessionId: SessionId;\n}',
   },
@@ -14578,12 +14627,28 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface SpendPreferences {\n    enabledPeriods: SpendPeriod[];\n    autoResume: boolean;\n    limits: Record<SpendPeriod, number>;\n}',
   },
   {
+    name: 'SpendReport',
+    declaration: 'export interface SpendReport {\n    series: SpendSeries[];\n    next: SpendCursor | null;\n    unavailable: SessionId[];\n}',
+  },
+  {
+    name: 'SpendRequest',
+    declaration: 'export interface SpendRequest {\n    seq: number;\n    time: number;\n    kind: SpendKind;\n    turn: number | null;\n    step: number | null;\n    provider: string | null;\n    model: string | null;\n    input: number | null;\n    cacheRead: number | null;\n    cacheWrite: number | null;\n    output: number | null;\n    searches: number | null;\n    firstTokenMs: number | null;\n    durationMs: number | null;\n    parts: SpendParts | null;\n    cost: number | null;\n}',
+  },
+  {
+    name: 'SpendSeries',
+    declaration: 'export interface SpendSeries {\n    sessionId: SessionId;\n    billingId: SessionId;\n    requests: SpendRequest[];\n}',
+  },
+  {
     name: 'SpendSnapshot',
-    declaration: 'export interface SpendSnapshot {\n    preferences: SpendPreferences;\n    paused: boolean;\n    windows: SpendWindow[];\n    pending: number;\n    waiting: number;\n    pausedSessions: SpendPausedSession[];\n    nextExpiry: number | null;\n    updatedAt: number;\n}',
+    declaration: 'export interface SpendSnapshot {\n    historyRevision?: number;\n    live?: SpendLive[];\n    preferences: SpendPreferences;\n    paused: boolean;\n    windows: SpendWindow[];\n    pending: number;\n    waiting: number;\n    pausedSessions: SpendPausedSession[];\n    nextExpiry: number | null;\n    updatedAt: number;\n}',
   },
   {
     name: 'SpendWindow',
     declaration: 'export interface SpendWindow {\n    period: SpendPeriod;\n    enabled: boolean;\n    limit: number;\n    spent: number;\n    reserved: number;\n    uncertain: number;\n    remaining: number;\n}',
+  },
+  {
+    name: 'SpendWindowPoint',
+    declaration: 'export interface SpendWindowPoint {\n    time: number;\n    total: number;\n}',
   },
   {
     name: 'SpendWindowUpdate',

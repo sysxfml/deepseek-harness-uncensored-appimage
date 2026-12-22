@@ -58,6 +58,10 @@ export interface SpendPausedSession {
 }
 /** Durable totals and the local process's queued requests. */
 export interface SpendSnapshot {
+  /** Changes when any Host reserves, settles or resets charges. */
+  historyRevision?: number
+  /** Provisional provider counters for the local owner. Never included in settled totals. */
+  live?: SpendLive[]
   preferences: SpendPreferences
   paused: boolean
   windows: SpendWindow[]
@@ -98,4 +102,71 @@ export interface SessionSpendUsage {
   /** Attempts with insufficient evidence to price; the total includes only known costs. */
   unpricedRequests: number
   points: { time: number; total: number }[]
+}
+
+/** Activity that can consume model or native search credit. */
+export type SpendKind = 'answer' | 'retry' | 'prediction' | 'memory' | 'summary' | 'title' | 'search'
+
+/** Disjoint costs in integer millionths of a yuan. Reasoning tokens are included in output. */
+export interface SpendParts {
+  input: number
+  cacheRead: number
+  cacheWrite: number
+  output: number
+  search: number
+}
+
+/** One request without prompt text, tool arguments or credentials. Missing counters and prices stay null. */
+export interface SpendRequest {
+  seq: number
+  time: number
+  kind: SpendKind
+  turn: number | null
+  step: number | null
+  provider: string | null
+  model: string | null
+  input: number | null
+  cacheRead: number | null
+  cacheWrite: number | null
+  output: number | null
+  searches: number | null
+  firstTokenMs: number | null
+  durationMs: number | null
+  parts: SpendParts | null
+  /** Integer millionths of a yuan, or null when no price can be established. */
+  cost: number | null
+}
+
+/** A page may split a long session. Only its new, locally authored requests are included. */
+export interface SpendSeries {
+  sessionId: SessionId
+  billingId: SessionId
+  requests: SpendRequest[]
+}
+
+/** Stable session key and row offset for the next owner-only page. */
+export interface SpendCursor {
+  sessionId: SessionId
+  offset: number
+}
+
+/** Page of session histories, with partial coverage explicit. */
+export interface SpendReport {
+  series: SpendSeries[]
+  next: SpendCursor | null
+  unavailable: SessionId[]
+}
+
+/** Actual occupancy of a rolling ledger window, in millionths of a yuan. */
+export interface SpendWindowPoint {
+  time: number
+  total: number
+}
+
+/** Latest cumulative reading of an in-flight request. A missing price or output rate remains null. */
+export interface SpendLive {
+  sessionId: SessionId
+  time: number
+  tokensPerSecond: number | null
+  costPerMinute: number | null
 }

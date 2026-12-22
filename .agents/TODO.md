@@ -1,24 +1,42 @@
 # 下一版 TODO
 
-当前正式版为 [v2026.12.19.0](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.19.0)。查看[发行说明](../发布稿/Release-2026.12.19.0.md)和[发布验收](requirements/2026-12-19-release-acceptance.md)。
+[纯缺口清单](requirements/2026-12-22-next-release-open-items.md) · [下一版缺口与验收清单](requirements/2026-12-22-next-release-gaps.md) · [开发交接](HANDOFF.md) · [项目资料索引](requirements/README.md) · [历史发行说明](../发布稿/README.md)
 
-[开发交接](HANDOFF.md) · [项目资料索引](requirements/README.md) · [历史发行说明](../发布稿/README.md)
+正式版基线为 [v2026.12.19.0](../发布稿/Release-2026.12.19.0.md)，见[发布验收](requirements/2026-12-19-release-acceptance.md)。本页保留原计划的 01–12 编号。勾选的开发项仍需随最终安装包验收。
 
 ## 下一版
 
-- [ ] 修复 `export-headless` 在 Electron `44.11.5` 下复制目录 `app.asar/dsh` 报 `ENOENT` 的问题（Electron 44 的 `fs.cpSync` ASAR 包装层仅支持单文件 `copyFileOut`，改用递归目录读取与写出并在实包上补齐五平台冒烟）。
-- [ ] 跟进上游 DeepSeek Harness、REA 与 [dsh-purge](requirements/dsh-purge-release-review.md) 新版本及社区反馈。
+截至 2026-12-22，11 的开发、12 的底栏与样式调整、10 的关于页和 05 的更新窗口验收已完成。**03 原需求未交付，02、06、07 待跟进。** 下一版尚未打包发布。
 
-## 再下一个版本
+### 本轮未完成
 
-- [ ] **网安模式移除目标保护功能**：从网安模式的首次进入确认、模式设置材料区与相关提示中移除「境内网站保护／目标保护」的状态、规则编辑与审计入口，使进入网安模式不再检查和依赖目标保护；涉及 `ui-agent-preset` 的 `SecurityEntryDialog`、`agent-preset-registry` 的 `securityEntry` 确认，以及 `ui-security-proxy` 注册的 `security-target-protection`／`security-target-audit`。独立代理等其他网安能力保留；核对 `bundle/web-app/cordis.patch.yml` 的 `target-protection-settings`、typert 注册与依赖是否还有独立消费者，无消费者则一并移除并清理测试、文档、打包与许可清单。
-- [ ] **余额侧栏曲线范围增加「半天」「半个月」**：将一天／一周／一月扩展为半天、一天、一周、半个月、一个月，即 12 小时、1、7、15、30 天；同步 `packages/credentials/balance` 的 `BalanceSidebarRange` 类型、配置 schema、按天过滤逻辑（支持 0.5／15 天）、`ui-settings-account` 的 `BalanceView` 下拉与本地化，并补范围截断、采样展示与切换回归。
-- [ ] **网安模式引入 [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings)**：作为随包参考知识层接入网安预设，沿用 `packages/skill/seep-knowledge` 的版本锁定、摘要校验、检索与分段阅读及入口技能方式，新增同步脚本与 `security.patch.yml` 挂载，强化网安模式主动检索 payload／绕过技巧的引导。当前核对到上游 `master` 提交 `22a2a5f0a3016efd5ecf83d77512d5db2d01ce0a`（2026-12-18，MIT），实施时固定提交并纳入来源/许可/About 元数据、篇数统计、随包完整性与实包验收；只收入文本与载荷参考，不内嵌上游脚本或外部工具链。
-- [ ] **关于页新布局**：`ui-settings-account` 的 `AboutDialog` 已堆叠产品身份、版本、更新检查、构建提交、dsh-purge、REA、Seep 与许可证内容，需重做信息架构与视觉层级，可采用分区／卡片或标签式布局，突出产品版本与更新状态，将构建和依赖元数据分组或折叠；同步处理长哈希与窄屏换行、间距对齐、深浅主题、键盘与读屏可访问性及本地化。
-- [ ] **解决自动更新 GitHub 限流与卡顿，完善 Linux 等平台自动更新**：复盘 `apps/desktop/src/updates/github-release.ts` 的 GitHub REST `releases/latest` 优先路径及静态 feed 回退、`update-coordinator.ts`／`update-schedule.ts` 的检查与下载状态机；降低对 GitHub API 配额的依赖（优先静态更新索引，必要时采用可配置镜像／CDN、条件请求与缓存），为 403/429 限流、超时、断流及重定向异常提供有界重试、退避与清晰可恢复的状态，避免重复并发检查、下载卡死或误报无更新；逐项核对 Windows、macOS 与 Linux x64 DEB／RPM、Linux arm64 DEB 的索引、校验、下载和从旧版实装升级。
-- [ ] **优化破甲效果并复验 [#65](https://github.com/Water-Run/deepseek-harness-uncensored/issues/65)**：复测第三方 `commandcode` provider（`deepseek/deepseek-v4.1-flash-fast`、`protocol: cli`、高推理强度）在破甲提示词与拒答重试均已注入后仍拒答的案例，核对破甲正文注入与顺序、模型可见性、拒答分类及四臂重试／末臂救援在该路由是否实际生效。在 2026.12.19.0 对齐 dsh-purge 1.8.16 的基础上继续增强破甲正文与重试策略，补跨 provider 的探针、真实会话回归和抽样报告；模型侧拒绝与 DSHU 未生效要分开记录。
-- [ ] **新增「费用」布局并提升额度采样与对话消耗精度**：提供独立、实时更新的「费用」页面／会话视图，以图表和明细展示本对话累计与分时费用、每次模型调用的 token／缓存命中／模型与路由、重试、标题生成、上下文压缩、输入预测和记忆提炼等计费项，支持历史回看与跨会话汇总，明确计入旁问对话（含已清理旁问历史）并保持独立分叉单独统计。复用并扩展 `packages/guard/spend-limit`（`session-usage.ts`、`pricing.ts`）、`packages/llm/token-meter` 与 `ui-settings-account` 的 `SessionSpending`／`BalanceHistory`，改进余额和消费采样及持久化，使每对话消耗总结更精确、可解释，缺失用量与未知费率明确标注，并补历史刷新、计费变更、旁问归属与页面不跳动回归。
-- [ ] **全局样式细节打磨，优先消除底部统计条闪烁与跳动**：审查对话底部状态条（轮次／步数、tok/s、总 token 与缓存命中、本对话费用、额度限制、上下文占比等，对应 `ui-chat` 的 `StatsPills` 与 `ui-settings-account` 的 `SessionSpending`）在流式输出、刷新、切换会话／模式与重连时的重挂载、占位和宽度变化；保持各指标槽位与布局稳定，避免图标和指标来去、闪烁、抖动，并统一各页面间距、对齐、截断、悬浮／聚焦态、深浅主题、八种语言和窄屏细节，补 GUI 与浏览器渲染回归。
+- [ ] **11 费用验收** 补候选包升级、真实读屏软件、低干扰环境的首屏与导出计时，以及更多实账场景。[实测与限制](requirements/2026-12-22-costs.md)
+- [ ] **03 网安资料** PayloadsAllTheThings 随包资料、检索和预设引导未接入，收录 0 篇。单独交付的「修复验收」页只提供防御性说明。[来源与范围](requirements/2026-12-22-security-review-guide.md)
+
+### 还未排入的开发与跟进
+
+- [ ] **02 上游跟进** 复核 DSH 内核、REA、dsh-purge 的正式版本和社区反馈。记录适配取舍。[内核流程](../kernel/README.md) · [Community 流程](requirements/dsh-purge-release-review.md)
+- [ ] **06 独立「破甲」面板** 待确认入口、配置项、默认值和展示方式。
+- [ ] **07 第三方路由问题 [#65](https://github.com/Water-Run/deepseek-harness-uncensored/issues/65)** 尚未复验 `commandcode` 案例，未完成效果调整和跨服务商对照。
+
+### 发布与验证待办
+
+- [ ] **04 和 05 发布验收** 用最终大包复验 [#66](https://github.com/Water-Run/deepseek-harness-uncensored/issues/66)，核对实际代理、旧客户端在线升级、安装、重启和资料保留。[更新验收](requirements/2026-12-22-next-release-gaps.md#04-和-05-更新验收)
+- [ ] **01、08、09 和首次导引** 复查真实模型对照、来源提示开关、余额五档历史、登录分流和版本号。网安首次确认及无界面导出也要随新包复验。[逐项缺口](requirements/2026-12-22-next-release-gaps.md#本轮七项)
+- [ ] **仓库检查** 处理 JSDoc、配置依赖和文档链接三项失败，核销 GUI、SDK 与工作流遗留。[复跑记录](requirements/2026-12-22-next-release-gaps.md#仓库检查与历史遗留)
+- [ ] **发版前** 确定版本，更新[发行稿](../发布稿/Release-下一版.md)，同一提交构建五个包，执行实装、升级、重启、导出和资料保留检查。[平台验收表](requirements/2026-12-22-next-release-gaps.md#发版前与发布后)
+- [ ] **发布与发布后** 核对 12 个附件、四份索引、公开下载和 Latest，从旧客户端实测在线升级，留存回执并清理产物。[发布步骤](HANDOFF.md#下一正式版)
+
+### 已完成的开发范围
+
+- [x] **12 和 10** 底栏按可用宽度稳定分列，关于页保留核心布局并可切换概览、完整提交与许可。[实测记录](requirements/2026-12-22-footer-about.md)
+- [x] **前序修复** `172eede11a` 修复无界面导出，网安首次确认与目标保护解耦。首次导引显示版本号，未登录且无可用模型时进入登录。[导出、确认与导引](requirements/2026-12-22-headless-and-security-entry.md)
+- [x] **09** `2651a5f61a` 余额侧栏支持半天、一天、一周、半个月、一个月。[浏览器回归](../apps/web/tests/balance-history-layout.e2e.ts)
+- [x] **04 和 05** 静态更新索引优先、跨重启限流等待、独立窗口八语言切换、暂停换线和续传。Windows 10、macOS、Linux 三平台 48 组窗口验收通过。[实测记录](requirements/2026-12-22-update-center.md)
+- [x] **08** `415ebef131` 模型来源提示及独立开关。[#67 开发验收](requirements/2026-12-22-model-source.md)
+- [x] **11 费用** 会话与账号报表、CSV、实时用量、精度提示、逐轮分页与账本 v5 滚动历史。[费用验收](requirements/2026-12-22-costs.md) · [账本升级](../docs/upgrade-guide/v0.3.0-rc.4/spending-ledger/guide.zh.md)
+- [x] **01** `621f245366` Community 基线升至 1.8.20，核对五份归档、默认正文及原生压缩行为。[逐版记录](requirements/2026-12-22-community-release.md)
+- [x] **独立防御说明** `40843cb54f` 网安指南新增「修复验收」页，提供权限、上传、日志与证据三组离线检查。[页面验收](requirements/2026-12-22-security-review-guide.md)
 
 ## 2026.12.19.0 已交付
 
@@ -71,8 +89,8 @@
 
 ### 进行中（8 项）
 
-- [ ] **真实目标保护**（09.01–09.11、05.06、10.05）：默认关闭。`web-app` 常驻所有者设置入口，确认后切换受控服务。Inspector 可选入口随包，Cua Driver 独立归档准入已验收，桌面包不分发该提供方。Windows 本地文件与 SQLite 规则、审计、文件监听与规则撤销已通过独立 Host 冷重启与实包验证；SSH 映射、PostgreSQL/MySQL 中央关联与未知路径拒绝已交付。远端执行、远端数据库重启、入站、部署、其他协议、物理身份与实体服务器验收继续保留。[本地冷重启](requirements/2026-11-18-protection-cold-restart.md) · [数据库关联](requirements/2026-11-17-database-resource-bindings.md) · [执行层](requirements/2026-11-02-native-execution.md)
-- [ ] **网安特化与独立代理**（10.01–10.08）：正式 npm 四包的安装与注册、Codex 移除回装与不兼容恢复已验收；流量筛选、详情、清理与连接重置竞态已修复，详情与 JSON 导出保留留存记录原文及截断标记，正式插件更高版本升级通过。侧栏代理和目标保护开关已验收，其他协议与外部插件仍按实际覆盖范围跟进。[流量查看与导出](requirements/2026-11-18-proxy-traffic-requests.md) · [原始记录](requirements/2026-11-03-browser-proxy.md)
+- [ ] **真实目标保护**（09.01–09.11、05.06、10.05）：默认关闭。默认 Web 配置已移除目标设置入口，受控配置可按需加载所有者设置。Inspector 可选入口随包，Cua Driver 独立归档准入已验收，桌面包不分发该提供方。Windows 本地文件与 SQLite 规则、审计、文件监听与规则撤销已通过独立 Host 冷重启与实包验证；SSH 映射、PostgreSQL/MySQL 中央关联与未知路径拒绝已交付。远端执行、远端数据库重启、入站、部署、其他协议、物理身份与实体服务器验收继续保留。[本地冷重启](requirements/2026-11-18-protection-cold-restart.md) · [数据库关联](requirements/2026-11-17-database-resource-bindings.md) · [执行层](requirements/2026-11-02-native-execution.md)
+- [ ] **网安特化与独立代理**（10.01–10.08）：正式 npm 四包的安装与注册、Codex 移除回装与不兼容恢复已验收；流量筛选、详情、清理与连接重置竞态已修复，详情与 JSON 导出保留留存记录原文及截断标记，正式插件更高版本升级通过。当前默认网安设置只保留独立代理，旧版开关验收见历史记录。其他协议与外部插件仍按实际覆盖范围跟进。[流量查看与导出](requirements/2026-11-18-proxy-traffic-requests.md) · [原始记录](requirements/2026-11-03-browser-proxy.md)
 - [ ] **官方版并存与桌面交付**（02.02、02.04、02.06、02.09、02.12、17.07）：保留资料更新、安装目录回退、双实装 Host 资料隔离、两版 Cookie 与 `localStorage`、Platform 存储清理与长路径偏好已用原生 Electron 验证；配置损坏后的诊断、备份与自动重启已通过。Linux x64 与 macOS arm64 已随 `v2026.12.05.0`／`v2026.12.07.0` 发布安装包。剩余是真实登录态、系统重启、签名与正式在线升级。[并存验收](requirements/2026-11-06-stability.md#windows-并存与重启2026-11-18) · [启动恢复](requirements/2026-11-18.9-delivery.md#启动时的配置恢复)
 - [ ] **构建产物清理**（17.09）。WSL 专用缓存已归档清理，VHDX 缩小约 153.3 GiB。历史重复安装器与失败解包目录的保留路径、审批回执见[清理与工作约束](HANDOFF.md#清理与工作约束)。当前工作区待核对的文件见[2026.12.12.2 台账第十二节](requirements/2026-12-08-next-release-todo.md#十二发版)。[设备与回收](requirements/2026-11-18-linux-test-host.md)
 - [ ] **稳定性与完整需求总验收**（00.08、05.08、05.10、17.01、17.03–17.08）：完整 Web、桌面单元与 Windows 数据保全已验收；Frida 关闭修复、SSH 清理与审计已交付；工作区文件密集变更的 Host 与预览客户端合并已随包实装；PostgreSQL 16.15／MySQL 8.0.46 共 14 项真实引擎场景通过，含数据独立回读与存储重开。剩余原生/关机、任意已有进程、远程设备与商业引擎等场景。[稳定性](requirements/2026-11-06-stability.md) · [真实数据库](requirements/2026-11-17-native-database-engines.md) · [SSH 关闭](requirements/2026-11-17-ssh-shutdown.md)

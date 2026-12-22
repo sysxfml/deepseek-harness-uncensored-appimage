@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, FishLogo, IconCloseOutlineRegular, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { AccountMenuProps } from './AccountMenu.tsx'
 import { GitHubIcon } from './GitHubIcon.tsx'
-import { loadForkRelease, type ReleaseNotice, type ReleaseSeverity } from './release-status.ts'
+import { checkRelease } from './release-check.ts'
+import type { ReleaseNotice, ReleaseSeverity } from './release-status.ts'
 import { publicContactConfig } from './public-config.ts'
-import css from './AboutDialog.module.css'
-
 import { FORK_REPOSITORY, REPOSITORY } from './repositories.ts'
+import css from './AboutDialog.module.css'
 const UPSTREAM_REPOSITORY = 'https://github.com/deepseek-ai/deepseek-harness'
 const PURGE_REPOSITORY = process.env.DSH_CLIENT_PURGE_REPO ?? 'https://github.com/kingcharleslzy-ai/dsh-purge'
 const releaseLabels = { major: 'aboutMajor', minor: 'aboutMinor', patch: 'aboutPatch' } as const satisfies Record<ReleaseSeverity, string>
@@ -47,7 +47,12 @@ function statusText(notice: ReleaseNotice, t: AccountMenuProps['t']): string {
  * @param props - Localized labels and dismissal callback.
  * @returns The about dialog.
  */
-export function AboutDialog({ t, close, open = true }: { t: AccountMenuProps['t']; close: () => void; open?: boolean }) {
+export function AboutDialog({ t, close, open = true, openUpdates }: {
+  t: AccountMenuProps['t']
+  close: () => void
+  open?: boolean
+  openUpdates?: (() => Promise<void>) | undefined
+}) {
   const commit = process.env.DSH_CLIENT_SOURCE_COMMIT ?? process.env.DSH_CLIENT_COMMIT_HASH
   const sourceRevision = commit !== undefined && /^[a-f0-9]{7,40}$/iu.test(commit) ? commit : 'main'
   const upstreamCommit = process.env.DSH_CLIENT_UPSTREAM_COMMIT
@@ -64,11 +69,16 @@ export function AboutDialog({ t, close, open = true }: { t: AccountMenuProps['t'
   const [check, setCheck] = useState(0)
   const [now, setNow] = useState(Date.now)
   const retryDeadline = useRef(0)
+  const checked = useRef(0)
   useEffect(() => {
-    if (!open || retryDeadline.current > Date.now()) return
+    if (!open || openUpdates || retryDeadline.current > Date.now()) return
     const controller = new AbortController()
     setNotice({ phase: 'checking' })
-    void loadForkRelease(fetch, version ?? '', { signal: controller.signal, timeoutMs: publicContactConfig().releaseCheckTimeoutMs }).then((next) => {
+    const manual = check > checked.current
+    checked.current = check
+    void checkRelease(fetch, version ?? '', {
+      signal: controller.signal, timeoutMs: publicContactConfig().releaseCheckTimeoutMs, manual,
+    }).then((next) => {
       if (!controller.signal.aborted) {
         retryDeadline.current = next.retryAt ?? 0
         setNotice(next)
@@ -76,7 +86,7 @@ export function AboutDialog({ t, close, open = true }: { t: AccountMenuProps['t'
       }
     })
     return () => { controller.abort() }
-  }, [version, check, open])
+  }, [version, check, open, openUpdates])
   useEffect(() => {
     if (!open || notice.retryAt === undefined || notice.retryAt <= now) return
     // Browser timers use a signed 32-bit delay; a distant server deadline must not overflow it.
@@ -104,9 +114,16 @@ export function AboutDialog({ t, close, open = true }: { t: AccountMenuProps['t'
           <a className={css.github} href={REPOSITORY} target="_blank" rel="noreferrer"><GitHubIcon />{t('aboutUpstreamRepository')}</a>
         </div>
         <div className={css.update}>
-          <p className={css.status} data-phase={notice.phase} role="status"><span className={css.statusDot} aria-hidden="true" />{statusText(notice, t)}{notice.phase === 'available' && notice.version !== undefined ? ` · ${notice.version}` : ''}</p>
-          <Button size="sm" variant="outline" disabled={notice.phase === 'checking' || (notice.retryAt !== undefined && notice.retryAt > now)} onClick={() => { setCheck(value => value + 1) }}>{t('aboutCheck')}</Button>
-          {notice.url !== undefined && <a href={notice.url} target="_blank" rel="noreferrer">{t('aboutReadRelease')}</a>}
+          {openUpdates ? <>
+            <Button size="sm" variant="outline" onClick={() => {
+              void openUpdates().catch(() => { setNotice({ phase: 'failed' }) })
+            }}>{t('aboutCheck')}</Button>
+            {notice.phase === 'failed' && <p className={css.status} role="alert">{t('aboutFailed')}</p>}
+          </> : <>
+            <p className={css.status} data-phase={notice.phase} role="status"><span className={css.statusDot} aria-hidden="true" />{statusText(notice, t)}{notice.phase === 'available' && notice.version !== undefined ? ` · ${notice.version}` : ''}</p>
+            <Button size="sm" variant="outline" disabled={notice.phase === 'checking' || (notice.retryAt !== undefined && notice.retryAt > now)} onClick={() => { setCheck(value => value + 1) }}>{t('aboutCheck')}</Button>
+            {notice.url !== undefined && <a href={notice.url} target="_blank" rel="noreferrer">{t('aboutReadRelease')}</a>}
+          </>}
         </div>
       </section>
       <div className={css.details}>
@@ -121,72 +138,77 @@ export function AboutDialog({ t, close, open = true }: { t: AccountMenuProps['t'
           </div>
         </section>
         <div className={css.matrix}>
-          <section className={css.cell}>
-            <h3>{t('aboutSectionSource')}</h3>
-            <dl className={css.metadata}>
-              <div className={css.primaryMeta}>
-                <dt className={css.srOnly}>{t('buildCommit')}</dt>
-                <dd className={css.commit}>{sourceRevision === 'main' ? t('unknownBuild') : <a href={`${FORK_REPOSITORY}/commit/${sourceRevision}`} target="_blank" rel="noreferrer">{sourceRevision.slice(0, 12)}</a>}{process.env.DSH_CLIENT_GIT_DIRTY === 'true' && <span className={css.modified}>{t('modifiedBuild')}</span>}</dd>
-              </div>
-              <div className={css.metaRow}>
-                <dt className={css.srOnly}>{t('commitDate')}</dt>
-                <dd className={css.date}>{formatWhen(process.env.DSH_CLIENT_COMMIT_DATE, t('unknownBuild'), t)}</dd>
-              </div>
-            </dl>
-          </section>
-          {hasPurgeMetadata && <section className={css.cell}>
-            <h3>{t('aboutPurge')}</h3>
-            <dl className={css.metadata}>
-              <div className={css.primaryMeta}>
-                <dt className={css.srOnly}>{t('purgeVersion')}</dt>
-                <dd className={css.badge}>{recorded(process.env.DSH_CLIENT_PURGE_VERSION, t('unknownBuild'))}</dd>
-                <dt className={css.srOnly}>{t('purgeCommit')}</dt>
-                <dd className={css.commit}>{process.env.DSH_CLIENT_PURGE_COMMIT === undefined ? t('unknownBuild') : <a href={`${PURGE_REPOSITORY}/commit/${process.env.DSH_CLIENT_PURGE_COMMIT}`} target="_blank" rel="noreferrer">{process.env.DSH_CLIENT_PURGE_COMMIT.slice(0, 12)}</a>}</dd>
-              </div>
-              <div className={css.metaRow}>
-                <dt className={css.srOnly}>{t('purgeDate')}</dt>
-                <dd className={css.date}>{formatWhen(process.env.DSH_CLIENT_PURGE_DATE, t('unknownBuild'), t)}</dd>
-              </div>
-            </dl>
-          </section>}
-          {hasReaMetadata && <section className={css.cell}>
-            <h3>{t('aboutRea')}</h3>
-            <dl className={css.metadata}>
-              <div className={css.primaryMeta}>
-                <dt className={css.srOnly}>{t('aboutSectionVersion')}</dt>
-                <dd className={css.dependencyHeading}><a href={reaRepository} target="_blank" rel="noreferrer">{t('aboutReaVersion', {
-                  version: recorded(process.env.DSH_CLIENT_REA_VERSION, t('unknownBuild')),
-                })}</a>{reaRepository !== undefined && <GitHubIcon />}</dd>
-                <dt className={css.srOnly}>{t('buildCommit')}</dt>
-                <dd className={css.commitSecondary}>{reaRepository === undefined || reaCommit === undefined ? t('unknownBuild')
-                  : <a href={`${reaRepository}/commit/${reaCommit}`} target="_blank" rel="noreferrer">{reaCommit.slice(0, 12)}</a>}</dd>
-              </div>
-              <div className={css.metaRow}>
-                <dt className={css.srOnly}>{t('commitDate')}</dt>
-                <dd className={css.date}>{formatWhen(process.env.DSH_CLIENT_REA_DATE, t('unknownBuild'), t)}</dd>
-              </div>
-            </dl>
-            <p className={css.dependencyNote}>{t('aboutReaEngines')}</p>
-          </section>}
-          {hasSeepMetadata && <section className={css.cell}>
-            <h3>{t('aboutSeep')}</h3>
-            <dl className={css.metadata}>
-              <div className={css.primaryMeta}>
-                <dt className={css.srOnly}>{t('buildCommit')}</dt>
-                <dd className={css.commit}>{seepRepository === undefined ? t('unknownBuild')
-                  : <a href={`${seepRepository}/commit/${seepCommit}`} target="_blank" rel="noreferrer">{seepCommit.slice(0, 12)}</a>}</dd>
-              </div>
-              <div className={css.metaRow}>
-                <dt className={css.srOnly}>{t('commitDate')}</dt>
-                <dd className={css.date}>{formatWhen(process.env.DSH_CLIENT_SEEP_DATE, t('unknownBuild'), t)}</dd>
-              </div>
-            </dl>
-            <p className={css.dependencyNote}>{t('aboutSeepNote', {
-              articles: recorded(process.env.DSH_CLIENT_SEEP_ARTICLES, t('unknownBuild')),
-              notes: recorded(process.env.DSH_CLIENT_SEEP_NOTES, t('unknownBuild')),
-              references: recorded(process.env.DSH_CLIENT_SEEP_REFERENCES, t('unknownBuild')),
-            })}</p>
-          </section>}
+          <div className={css.leadRow}>
+            <section className={css.cell}>
+              <h3>{t('aboutSectionSource')}</h3>
+              <dl className={css.metadata}>
+                <div className={css.primaryMeta}>
+                  <dt className={css.srOnly}>{t('buildCommit')}</dt>
+                  <dd className={css.commit}>{sourceRevision === 'main' ? t('unknownBuild') : <a href={`${FORK_REPOSITORY}/commit/${sourceRevision}`} target="_blank" rel="noreferrer">{sourceRevision.slice(0, 12)}</a>}{process.env.DSH_CLIENT_GIT_DIRTY === 'true' && <span className={css.modified}>{t('modifiedBuild')}</span>}</dd>
+                </div>
+                <div className={css.metaRow}>
+                  <dt className={css.srOnly}>{t('commitDate')}</dt>
+                  <dd className={css.date}>{formatWhen(process.env.DSH_CLIENT_COMMIT_DATE, t('unknownBuild'), t)}</dd>
+                </div>
+              </dl>
+            </section>
+            {hasPurgeMetadata && <section className={css.cell}>
+              <h3>{t('aboutPurge')}</h3>
+              <dl className={css.metadata}>
+                <div className={css.primaryMeta}>
+                  <dt className={css.srOnly}>{t('purgeVersion')}</dt>
+                  <dd className={css.badge}>{recorded(process.env.DSH_CLIENT_PURGE_VERSION, t('unknownBuild'))}</dd>
+                  <dt className={css.srOnly}>{t('purgeCommit')}</dt>
+                  <dd className={css.commit}>{process.env.DSH_CLIENT_PURGE_COMMIT === undefined ? t('unknownBuild') : <a href={`${PURGE_REPOSITORY}/commit/${process.env.DSH_CLIENT_PURGE_COMMIT}`} target="_blank" rel="noreferrer">{process.env.DSH_CLIENT_PURGE_COMMIT.slice(0, 12)}</a>}</dd>
+                </div>
+                <div className={css.metaRow}>
+                  <dt className={css.srOnly}>{t('purgeDate')}</dt>
+                  <dd className={css.date}>{formatWhen(process.env.DSH_CLIENT_PURGE_DATE, t('unknownBuild'), t)}</dd>
+                </div>
+              </dl>
+              <p className={css.dependencyNote}>{t('aboutPurgeScope')}</p>
+            </section>}
+          </div>
+          <div className={css.detailRow}>
+            {hasReaMetadata && <section className={css.cell}>
+              <h3>{t('aboutRea')}</h3>
+              <dl className={css.metadata}>
+                <div className={css.primaryMeta}>
+                  <dt className={css.srOnly}>{t('aboutSectionVersion')}</dt>
+                  <dd className={css.dependencyHeading}><a href={reaRepository} target="_blank" rel="noreferrer">{t('aboutReaVersion', {
+                    version: recorded(process.env.DSH_CLIENT_REA_VERSION, t('unknownBuild')),
+                  })}</a>{reaRepository !== undefined && <GitHubIcon />}</dd>
+                  <dt className={css.srOnly}>{t('buildCommit')}</dt>
+                  <dd className={css.commitSecondary}>{reaRepository === undefined || reaCommit === undefined ? t('unknownBuild')
+                    : <a href={`${reaRepository}/commit/${reaCommit}`} target="_blank" rel="noreferrer">{reaCommit.slice(0, 12)}</a>}</dd>
+                </div>
+                <div className={css.metaRow}>
+                  <dt className={css.srOnly}>{t('commitDate')}</dt>
+                  <dd className={css.date}>{formatWhen(process.env.DSH_CLIENT_REA_DATE, t('unknownBuild'), t)}</dd>
+                </div>
+              </dl>
+              <p className={css.dependencyNote}>{t('aboutReaEngines')}</p>
+            </section>}
+            {hasSeepMetadata && <section className={css.cell}>
+              <h3>{t('aboutSeep')}</h3>
+              <dl className={css.metadata}>
+                <div className={css.primaryMeta}>
+                  <dt className={css.srOnly}>{t('buildCommit')}</dt>
+                  <dd className={css.commit}>{seepRepository === undefined ? t('unknownBuild')
+                    : <a href={`${seepRepository}/commit/${seepCommit}`} target="_blank" rel="noreferrer">{seepCommit.slice(0, 12)}</a>}</dd>
+                </div>
+                <div className={css.metaRow}>
+                  <dt className={css.srOnly}>{t('commitDate')}</dt>
+                  <dd className={css.date}>{formatWhen(process.env.DSH_CLIENT_SEEP_DATE, t('unknownBuild'), t)}</dd>
+                </div>
+              </dl>
+              <p className={css.dependencyNote}>{t('aboutSeepNote', {
+                articles: recorded(process.env.DSH_CLIENT_SEEP_ARTICLES, t('unknownBuild')),
+                notes: recorded(process.env.DSH_CLIENT_SEEP_NOTES, t('unknownBuild')),
+                references: recorded(process.env.DSH_CLIENT_SEEP_REFERENCES, t('unknownBuild')),
+              })}</p>
+            </section>}
+          </div>
         </div>
       </div>
     </div>

@@ -3669,6 +3669,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     declaredBy: 'an entry in \'conversation.session\' (client-ui-conversation), so it exists while that entry is mounted',
     occupants: [
       'client-ui-chat ChatView id \'chat\'',
+      'client-ui-settings-account SessionCosts id \'costs\'',
       'client-ui-trajectory TrajectoryView id \'trajectory\'',
       'experimental-client-ui-stats StatsView id \'stats\'',
     ],
@@ -5219,6 +5220,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'client-ui-commands AsideClearRow id \'side-clear-on-close\'',
       'client-ui-conversation PredictionRow id \'input-prediction\'',
       'client-ui-conversation EnterBehaviorRow id \'composer-enter\'',
+      'client-ui-model-selection RouteNoticeSetting id \'model-route-notices\'',
       'client-ui-permission-presets PermissionRow id \'permission\'',
       'client-ui-settings-general DeveloperToolsRow id \'developer-tools\'',
       'client-ui-settings-general CurrentVersionRow id \'current-version\'',
@@ -5403,8 +5405,6 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     declaredBy: 'an entry in \'settings.section\' (client-ui-agent-preset), so it exists while that entry is mounted',
     occupants: [
       'client-ui-mode-materials panel.component',
-      'client-ui-security-proxy TargetProtectionSection id \'security-target-protection\'',
-      'client-ui-security-proxy TargetAuditSection id \'security-target-audit\'',
       'client-ui-security-proxy SecurityProxySection id \'security-proxy\'',
     ],
     replaceRisk: 'none',
@@ -5506,7 +5506,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'settings.models.footer\', () => ctx.slots.register(\n      { name: \'settings.models.footer\', id: \'my-entry\', order: 100, label: \'My entry\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-settings-models/src/client/slot-contract.ts:42',
+    source: 'packages/client/ui-settings-models/src/client/slot-contract.ts:57',
   },
   {
     key: 'settings.models.provider-card',
@@ -5552,7 +5552,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     occupants: [],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'settings.models.provider-card\', () => ctx.slots.register(\n      { name: \'settings.models.provider-card\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-settings-models/src/client/slot-contract.ts:35',
+    source: 'packages/client/ui-settings-models/src/client/slot-contract.ts:50',
   },
   {
     key: 'settings.models.sign-in',
@@ -5589,7 +5589,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'settings.models.sign-in\', () => ctx.slots.register(\n      { name: \'settings.models.sign-in\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-settings-models/src/client/slot-contract.ts:37',
+    source: 'packages/client/ui-settings-models/src/client/slot-contract.ts:52',
   },
   {
     key: 'settings.onboarding',
@@ -6106,6 +6106,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'client-ui-settings-account AccountPlatformHost id \'account.platform-page\'',
       'client-ui-settings-account AboutOverlay id \'product-about\'',
       'client-ui-settings-account ReleaseReminder id \'fork-release\'',
+      'client-ui-settings-account AccountCosts id \'costs\'',
       'client-ui-settings-account SpendingToast id \'spending-feedback\'',
       'client-ui-settings-general DesktopChannelToast id \'desktop-channel-toast\'',
       'client-ui-settings-general SettingsDocumentToast id \'settings-document-result\'',
@@ -6506,7 +6507,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'sidebar.footer.budget\', () => ctx.slots.register(\n      { name: \'sidebar.footer.budget\', id: \'my-entry\', order: 100, label: \'My entry\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-settings-account/src/client/index.ts:70',
+    source: 'packages/client/ui-settings-account/src/client/index.ts:61',
   },
   {
     key: 'sidebar.panellist',

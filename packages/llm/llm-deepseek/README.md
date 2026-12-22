@@ -11,7 +11,7 @@ English | [中文](README.zh.md)
 
 Provide the shared DeepSeek Messages transport, request configuration, and model capabilities. Compose [API-key](../llm-deepseek-api-key/README.md) or [account](../llm-deepseek-account/README.md) plugins for authentication, model discovery, and provider registration. Valid settings changes affect subsequent calls while in-flight calls retain their configuration. This package can run beside the [pi-ai adapter](../llm-pi-ai/README.md).
 
-`resolveAuth(connection, endpoint)` returns the credential one request to `endpoint` carries: its headers, an optional failure callback, and an optional `revoked` signal, or `undefined` when none is configured. Messages and Files send those headers without selecting a credential mode. Upload reuse is isolated by endpoint and a hash of the authentication headers; raw credentials are not persisted.
+`resolveAuth(connection, endpoint)` returns the credential one request to `endpoint` carries: its headers, an optional failure callback, and an optional `revoked` signal, or `undefined` when none is configured. Messages and Files send those headers without selecting a credential mode. Upload reuse is isolated by endpoint and a hash of the authentication headers; raw credentials are not persisted. Intermediate Messages usage is observable during generation. Only the final usage chunk enters settlement. Missing intermediate counts remain unavailable.
 
 ## Table of Contents
 
@@ -33,7 +33,7 @@ The adapter accepts the LLM service's [request-only user inputs](../llm/README.m
 
 ### When to choose it
 
-Choose this adapter for DeepSeek's official API or a Messages-compatible gateway through `baseURL`. Choose `dsh-llm-pi-ai` when the same composition also routes other providers or hand-declared gateways through pi-ai's catalogs; the two adapters can be mounted together because their route names do not collide. Registering any other adapter for `deepseek-official` fails with `DUPLICATE_ADAPTER`.
+Choose this adapter for DeepSeek's official API or a Messages-compatible gateway through `baseURL`. Choose `dsh-llm-pi-ai` when the same composition also routes other providers or hand-declared gateways through pi-ai's catalogs; the two adapters can be mounted together because their route names do not collide. Registering any other adapter for `deepseek-official` fails with `DUPLICATE_ADAPTER`. Provider metadata flags a custom endpoint when the effective origin differs from `https://api.deepseek.com`. Changing that origin refreshes the catalog without publishing the URL.
 
 <a id="minimal-configuration"></a>
 ### Minimal configuration

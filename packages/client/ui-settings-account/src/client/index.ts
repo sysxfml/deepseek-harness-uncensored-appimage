@@ -37,6 +37,7 @@ import { readOnboardingApiKeyPresence } from './onboarding-credentials.ts'
 import { refreshAfterReturn } from './account-refresh.ts'
 import { AccountAvatarLoader } from './account-avatar.ts'
 import { ReleaseReminder } from './ReleaseReminder.tsx'
+import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { registerBalance } from './balance.ts'
 import { registerSpending } from './spending.ts'
 import { BudgetSection, type BudgetSectionInjected } from './BudgetSection.tsx'
@@ -49,16 +50,6 @@ export type { AccountMenuProps } from './AccountMenu.tsx'
 export type { AccountSnapshot } from './AccountSection.tsx'
 export type { AccountKey } from './locales.ts'
 export type { AccountUi, AccountUiState, AccountNotificationsOwnerProps } from './account-ui.ts'
-
-declare module '@deepseek-ai/cordis' {
-  interface Context {
-    /** Explicit sign-in action available only while account access is granted. */
-    accountSignIn: {
-      /** Start from the user's click so a browser tab can open immediately. */
-      open(): void
-    }
-  }
-}
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap { 'settings.account': AccountKey }
@@ -77,7 +68,10 @@ export const inject = ['slots', 'locale', 'remote', 'remote.account', 'remote.mo
 /** Register account UI in Desktop and plain Web clients. @param ctx - client plugin context. */
 export function apply(ctx: Context): void {
   const desktop = 'dshDesktop' in globalThis
-  const carrier = (globalThis as typeof globalThis & { dshDesktop?: { protocolVersion: number; about?: DesktopAboutBridge } }).dshDesktop
+  const carrier = (globalThis as typeof globalThis & {
+    dshDesktop?: { protocolVersion: number; about?: DesktopAboutBridge; updates?: { open(): Promise<void> } }
+  }).dshDesktop
+  const updates = carrier?.protocolVersion === 1 ? carrier.updates : undefined
   const about = new AboutController(carrier?.protocolVersion === 1 ? carrier.about : undefined)
   ctx.effect(() => { about.start(); return () => { about.dispose() } }, 'account: About carrier')
   ctx.effect(() => ctx.locale.register('settings.account', { en, zh, ja, es, fr, de, ru, pt }), 'account: dictionaries')
@@ -212,7 +206,9 @@ export function apply(ctx: Context): void {
       onClose(reason)
       if (reason === 'returned' && page === 'top-up') void refreshAfterReturn(refreshing, reRead)
     })
+  const costs = createSnapshotStore(false)
   const operations: AccountSectionInjected = {
+    openCosts: () => { costs.set(true) },
     openAbout: about.open,
     focusBudget: budgetFocus.request,
     avatarFailed: (value) => { avatar.failed(value) },
@@ -333,9 +329,16 @@ export function apply(ctx: Context): void {
     }, DesktopOnboardingEntry))
   }
   ctx.remoteAccess.whenAccess('account/watch', () => {
-    const withdraw = ctx.reflect.provide('accountSignIn', { open: () => { void operations.start().catch((_shownInDialog: unknown) => {
-      // start() already published loginFailed, which the sign-in dialog renders for this attempt.
-    }) } })
+    const withdraw = ctx.reflect.provide('accountSignIn', {
+      signedIn: {
+        getSnapshot: () => snapshot.view?.status === 'credential-stored',
+        subscribe: (listener: () => void) => operations.hooks.account.subscribe(listener),
+      },
+      show: () => { if (snapshot.view?.status !== 'credential-stored') operations.showLogin(true) },
+      open: () => { void operations.start().catch((_shownInDialog: unknown) => {
+        // start() already published loginFailed, which the sign-in dialog renders for this attempt.
+      }) },
+    })
     return () => { void withdraw() }
   })
   ctx.remoteAccess.whenAccess('account/watch', () => ctx.slots.inject('settings.models.sign-in', () => ctx.slots.register({
@@ -364,17 +367,19 @@ export function apply(ctx: Context): void {
   }, AccountMenu)))
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'product-about', locale: 'settings.account',
-    inject: (): AboutOverlayInjected => ({ hooks: { about: about.state }, close: about.close }),
+    inject: (): AboutOverlayInjected => ({
+      hooks: { about: about.state }, close: about.close, openUpdates: updates && (() => updates.open()),
+    }),
   }, AboutOverlay))
-  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+  if (!updates) ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'fork-release', locale: 'settings.account',
   }, ReleaseReminder))
   ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
     name: 'sidebar.footer.action', id: 'account-budget', order: -10,
     children: { 'sidebar.footer.budget': { kind: 'list', scope: 'root' } },
   }, BudgetSidebar))
-  registerBalance(ctx, operations.hooks.account)
-  registerSpending(ctx, budgetFocus.request)
+  const balance = registerBalance(ctx, operations.hooks.account)
+  registerSpending(ctx, budgetFocus.request, costs, balance)
   // Balance and limits live on the Models page, after the providers that spend them.
   ctx.slots.inject('settings.models.footer', () => ctx.slots.register({
     name: 'settings.models.footer', id: 'budget', order: 20, locale: 'settings.account',

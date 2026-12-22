@@ -1,10 +1,13 @@
 /** Account settings copy, owned by the account feature. */
 import { onboardingZh, onboardingEn, onboardingJa, onboardingEs, onboardingFr, onboardingDe, onboardingRu, onboardingPt } from './onboarding-locales.ts'
 import { balanceEn, balanceZh } from './balance-locales.ts'
+import { costsEn, costsZh, costsJa, costsEs, costsFr, costsDe, costsRu, costsPt } from './cost-locales.ts'
 import { spendingEn, spendingZh } from './spending-locales.ts'
 
 /** English account dictionary. */
 export const en = {
+  ...costsEn,
+  aboutPurgeScope: 'The default text is bundled under MIT. DSHU manages installation and updates.',
   ...balanceEn,
   ...spendingEn,
   'budget.title': 'Budget',
@@ -15,8 +18,8 @@ export const en = {
   aboutForkBuild: 'AppImage build', aboutForkBuilderName: 'sysxfml', aboutUpstreamRepository: 'Upstream GitHub repository',
   aboutStatus: 'Update status', aboutChecking: 'Checking GitHub releases…', aboutLatest: 'This is the latest release',
   aboutAvailable: 'Update {version} is available', aboutFailed: 'Could not check for updates',
-  aboutForbidden: 'GitHub refused this check. Try again later.', aboutRateLimited: 'GitHub request limit reached. Try again later.',
-  aboutRateLimitedUntil: 'GitHub request limit reached. Retry after {time}.',
+  aboutForbidden: 'GitHub refused this check. Try again later.', aboutRateLimited: 'Update status not confirmed. Try again later.',
+  aboutRateLimitedUntil: 'Update status not confirmed. Check again after {time}.',
   aboutOffline: 'Offline. The update check did not finish', aboutNewVersion: 'A new version is available', aboutPatch: 'A small update is available',
   aboutMinor: 'A new minor version is available', aboutMajor: 'A major update is available', aboutDismiss: 'Continue using the app',
   aboutCheck: 'Check for updates', aboutReadRelease: 'Read release notes',
@@ -30,7 +33,7 @@ export const en = {
   aboutThirdParty: 'Third-party components and licenses', aboutRea: 'Bundled REA · MIT',
   aboutReaVersion: 'REA {version}', aboutReaEngines: 'REA and Node are included. Ghidra/Java, IDA or Hopper are configured separately when needed.',
   aboutSeep: 'Seep knowledge text',
-  aboutSeepNote: 'Vendored reference text: {articles} knowledge-base articles, {notes} softseep notes, and {references} exe-reverse references. The knowledge base and softseep notes are GPL-3.0. The exe-reverse references are MIT. No MCP server, jadx, apktool, radare2, or JRE is included.',
+  aboutSeepNote: 'Includes {articles} knowledge-base articles, {notes} softseep notes, and {references} exe-reverse references. The knowledge base and softseep notes are GPL-3.0. The exe-reverse references are MIT. No MCP server, jadx, apktool, radare2, or JRE is included.',
   aboutFoundation: 'Foundation and license', aboutBasedOn: 'Based on DeepSeek Harness {version}', aboutPurge: 'dsh-purge Community integration',
   developmentBuild: 'Development build', unknownBuild: 'Not recorded', modifiedBuild: 'Local changes',
   modelSignInRequired: 'Model unavailable. Please sign in and try again.',
@@ -68,6 +71,8 @@ export const en = {
 export type AccountKey = keyof typeof en
 /** Chinese account settings copy. */
 export const zh: Record<AccountKey, string> = {
+  ...costsZh,
+  aboutPurgeScope: '默认文本按 MIT 许可随包提供，安装与更新由 DSHU 管理。',
   ...balanceZh,
   ...spendingZh,
   'budget.title': '额度',
@@ -78,8 +83,8 @@ export const zh: Record<AccountKey, string> = {
   aboutForkBuild: 'AppImage构建', aboutForkBuilderName: 'sysxfml', aboutUpstreamRepository: '上游 GitHub 仓库',
   aboutStatus: '更新状态', aboutChecking: '正在检查 GitHub Releases…', aboutLatest: '当前已是最新版本',
   aboutAvailable: '可以更新到 {version}', aboutFailed: '更新检查失败',
-  aboutForbidden: 'GitHub 拒绝了本次检查，请稍后重试', aboutRateLimited: 'GitHub 请求已限流，请稍后重试',
-  aboutRateLimitedUntil: 'GitHub 请求已限流，{time} 后可重试',
+  aboutForbidden: 'GitHub 拒绝了本次检查，请稍后重试', aboutRateLimited: '新版本尚未确认，请稍后重试',
+  aboutRateLimitedUntil: '新版本尚未确认，{time} 后可重试',
   aboutOffline: '当前离线，更新检查没有完成', aboutNewVersion: '有新版本', aboutPatch: '有一个小版本更新',
   aboutMinor: '发现次版本更新', aboutMajor: '发现主版本更新', aboutDismiss: '继续使用',
   aboutCheck: '检查更新', aboutReadRelease: '查看发行说明',
@@ -91,9 +96,9 @@ export const zh: Record<AccountKey, string> = {
   aboutIdentity: '产品信息', aboutAuthor: '作者', aboutAuthorName: 'WaterRun', aboutBuiltOn: '构建于',
   aboutEdition: 'DSHU', aboutSlogan: '更自由的探索未至之境，但 appimage',
   aboutThirdParty: '第三方组件与许可', aboutRea: '内置 REA · MIT',
-  aboutReaVersion: 'REA {version}', aboutReaEngines: 'REA 与 Node 随应用提供；Ghidra/Java、IDA 或 Hopper 按需另行配置。',
+  aboutReaVersion: 'REA {version}', aboutReaEngines: 'REA 与 Node 随应用提供。Ghidra/Java、IDA 或 Hopper 按需另行配置。',
   aboutSeep: 'Seep 知识文本',
-  aboutSeepNote: '随包收录参考文本：知识库 {articles} 篇、softseep 笔记 {notes} 篇、exe-reverse 资料 {references} 篇。知识库与 softseep 为 GPL-3.0，exe-reverse 为 MIT。不含 MCP 服务、jadx、apktool、radare2 或 JRE。',
+  aboutSeepNote: '随包收录知识库 {articles} 篇、softseep 笔记 {notes} 篇、exe-reverse 资料 {references} 篇。知识库与 softseep 为 GPL-3.0，exe-reverse 为 MIT。不含 MCP 服务、jadx、apktool、radare2 或 JRE。',
   aboutFoundation: '基础与许可', aboutBasedOn: '基于 DeepSeek Harness {version}', aboutPurge: 'dsh-purge Community 集成',
   developmentBuild: '开发版', unknownBuild: '未记录', modifiedBuild: '含本地修改',
   modelSignInRequired: '当前模型暂不可用，请登录后再试',
@@ -131,6 +136,14 @@ export const zh: Record<AccountKey, string> = {
 /** Japanese copy, checked against the English keys. */
 export const ja = {
   ...en,
+  ...costsJa,
+  aboutPurgeScope: '既定のテキストは MIT ライセンスで同梱され、インストールと更新は DSHU が管理します。',
+  'balance.window': 'サイドバーの履歴',
+  'balance.0.5': '半日',
+  'balance.1': '1 日',
+  'balance.7': '1 週間',
+  'balance.15': '15 日',
+  'balance.30': '1 か月',
   ...onboardingJa,
   'modelSignInRequired': 'モデルを利用できません。ログインしてから再試行してください。',
   'sessionExpired': 'アカウントからログアウトしました。もう一度ログインしてください。',
@@ -191,6 +204,14 @@ export const ja = {
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
   ...en,
+  ...costsEs,
+  aboutPurgeScope: 'Texto incluido bajo licencia MIT. DSHU gestiona la instalación y las actualizaciones.',
+  'balance.window': 'Historial en la barra lateral',
+  'balance.0.5': 'Medio día',
+  'balance.1': 'Un día',
+  'balance.7': 'Una semana',
+  'balance.15': '15 días',
+  'balance.30': 'Un mes',
   modelSignInRequired: 'Modelo no disponible. Por favor inicia sesión y vuelve a intentarlo.',
   sessionExpired: 'Has cerrado sesión en tu cuenta, inicia sesión nuevamente.',
   ...onboardingEs,
@@ -226,6 +247,14 @@ export const es = {
 /** French dictionary, checked against the English keys. */
 export const fr = {
   ...en,
+  ...costsFr,
+  aboutPurgeScope: 'Texte fourni sous licence MIT. DSHU gère l’installation et les mises à jour.',
+  'balance.window': 'Historique dans la barre latérale',
+  'balance.0.5': 'Une demi-journée',
+  'balance.1': 'Un jour',
+  'balance.7': 'Une semaine',
+  'balance.15': '15 jours',
+  'balance.30': 'Un mois',
   modelSignInRequired: 'Modèle indisponible. Veuillez vous connecter et réessayer.',
   sessionExpired: 'Vous vous êtes déconnecté de votre compte, veuillez vous reconnecter.',
   ...onboardingFr,
@@ -261,6 +290,14 @@ export const fr = {
 /** German dictionary, checked against the English keys. */
 export const de = {
   ...en,
+  ...costsDe,
+  aboutPurgeScope: 'Der Standardtext steht unter der MIT-Lizenz. DSHU verwaltet Installation und Updates.',
+  'balance.window': 'Verlauf in der Seitenleiste',
+  'balance.0.5': 'Halber Tag',
+  'balance.1': 'Ein Tag',
+  'balance.7': 'Eine Woche',
+  'balance.15': '15 Tage',
+  'balance.30': 'Ein Monat',
   modelSignInRequired: 'Modell nicht verfügbar. Bitte melden Sie sich an und versuchen Sie es erneut.',
   sessionExpired: 'Sie haben sich von Ihrem Konto abgemeldet. Bitte melden Sie sich erneut an.',
   ...onboardingDe,
@@ -296,6 +333,14 @@ export const de = {
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
   ...en,
+  ...costsRu,
+  aboutPurgeScope: 'Текст включён по лицензии MIT. Установкой и обновлениями управляет DSHU.',
+  'balance.window': 'История на боковой панели',
+  'balance.0.5': 'Полдня',
+  'balance.1': 'Один день',
+  'balance.7': 'Неделя',
+  'balance.15': '15 дней',
+  'balance.30': 'Месяц',
   modelSignInRequired: 'Модель недоступна. Пожалуйста, войдите в систему и повторите попытку.',
   sessionExpired: 'Вы вышли из своей учетной записи, пожалуйста, войдите снова.',
   ...onboardingRu,
@@ -331,6 +376,14 @@ export const ru = {
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
   ...en,
+  ...costsPt,
+  aboutPurgeScope: 'O texto padrão usa a licença MIT. A instalação e as atualizações são geridas pelo DSHU.',
+  'balance.window': 'Histórico na barra lateral',
+  'balance.0.5': 'Meio dia',
+  'balance.1': 'Um dia',
+  'balance.7': 'Uma semana',
+  'balance.15': '15 dias',
+  'balance.30': 'Um mês',
   modelSignInRequired: 'Modelo indisponível. Faça login e tente novamente.',
   sessionExpired: 'Você saiu da sua conta, faça login novamente.',
   ...onboardingPt,

@@ -1,4 +1,5 @@
 /** The About dialog fits a full-screen window without a vertical scrollbar. */
+import manifest from '../../../product.json' with { type: 'json' }
 import { fileURLToPath } from 'node:url'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -29,11 +30,13 @@ it.each([
   try {
     const page = await browser.newPage({ locale: labels.locale, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
     await configureConversationReplay(page)
+    const checks: string[] = []
     await page.route('https://api.github.com/repos/Water-Run/deepseek-harness-uncensored/releases**', async (route) => {
-      await route.fulfill({ json: [{
+      checks.push(route.request().url())
+      await route.fulfill({ json: {
         tag_name: `v${nextVersion}`, prerelease: false,
         html_url: `https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v${nextVersion}`,
-      }] })
+      } })
     })
     const consoleWatch = watchConsole(page)
     await scaffold.ctx.settings.update('ui-theme', { preference: 'light' })
@@ -45,8 +48,18 @@ it.each([
     await dialog.getByText(`${labels.status} · ${nextVersion}`, { exact: true }).waitFor()
     expect(await dialog.getByText(labels.about, { exact: true }).count()).toBe(0)
 
+    const { version, repository, commit } = manifest.purge
+    expect(await dialog.getByText(version, { exact: true }).count()).toBe(1)
+    const source = dialog.getByRole('link', { name: commit.slice(0, 12), exact: true })
+    expect(await source.getAttribute('href')).toBe(`${repository}/commit/${commit}`)
     const shots = fileURLToPath(new URL('../../../.artifacts/screenshots/about', import.meta.url))
     await mkdir(shots, { recursive: true })
+    expect(await dialog.getByRole('tab').count()).toBe(0)
+    const checkPage = async () => {
+      await dialog.getByText(/softseep/u).waitFor()
+      expect(await scrollableDescendants(dialog)).toEqual([])
+      expect(await dialog.evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    }
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
       await page.setViewportSize(viewport)
       await expect.poll(() => scrollableDescendants(dialog), { timeout: 5000 }).toEqual([])
@@ -56,6 +69,7 @@ it.each([
       expect(brand.x).toBeCloseTo(frame.x, 0)
       expect(brand.y).toBeCloseTo(frame.y, 0)
       expect(brand.height).toBeCloseTo(frame.height, 0)
+      await checkPage()
       await dialog.screenshot({ path: join(shots, `${labels.locale}-${viewport.width}.png`) })
     }
     await page.setViewportSize({ width: 390, height: 760 })
@@ -66,10 +80,15 @@ it.each([
     const brand = await banner.boundingBox()
     if (!frame || !brand) throw new Error('About banner is missing')
     expect(brand.width).toBeCloseTo(frame.width, 0)
+    // A narrow window stacks both panels, so the page scrolls; every cell must still be reachable.
+    await dialog.getByText(/softseep/u).waitFor()
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    await dialog.getByText(/softseep/u).scrollIntoViewIfNeeded()
     await dialog.screenshot({ path: join(shots, labels.locale + '-390.png') })
     await dialog.getByRole('link', { name: /^REA /u }).scrollIntoViewIfNeeded()
     await dialog.getByRole('button', { name: labels.locale === 'zh-CN' ? '关闭' : 'Close', exact: true }).click()
     await dialog.waitFor({ state: 'detached' })
+    expect(checks).toEqual(['https://api.github.com/repos/Water-Run/deepseek-harness-uncensored/releases/latest'])
     expect(consoleWatch.pageErrors).toEqual([])
   } finally {
     await browser.close()

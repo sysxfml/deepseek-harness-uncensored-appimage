@@ -75,10 +75,11 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 - **案件记录**：每个案件一个 `.security/<案件>/case.json`，记下目标、证据、发现和备注，可以生成 Markdown 报告；审阅过的备注能存进记忆。
 - **独立代理**默认关闭。可让网安会话的受控流量走指定代理，筛选和查看流量详情，或导出 JSON。模型请求、登录和余额查询沿用应用网络。可单独开启未启用代理时的提醒。
 - **进入确认**：应用每次启动后第一次进入网安，会先请你读完责任说明，必要时输入一段声明。
-- **目标保护**默认关闭。在「设置 → 模式 → 网安 → 目标保护」开启后，可设置境内网站和生产资源的访问规则，查看准入审计。首次开启时所有规则都关闭，再次开启时恢复已保存的规则。
 
 > [!WARNING]
 >
+在「设置 → 模式 → 网安 → 模式说明」打开「修复验收」，可离线查看权限、上传文件、日志与证据的检查要点。
+
 > 网安模式会执行真实命令、访问真实目标。软件不会替你判断目标是否已获授权，请只在授权范围内使用。
 
 <img src="docs/assets/dshu/mode-security.webp" alt="网安模式会话：给出路径穿越成立的结论和本机复现请求，标题栏显示后台任务数">
@@ -96,11 +97,10 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 </table>
 
 <details>
-<summary>独立代理与目标保护的覆盖范围</summary>
+<summary>独立代理的覆盖范围</summary>
 
 - **独立代理**仅对网安会话中支持代理的工具生效。模型请求、登录和余额查询沿用应用网络。已启动的进程不会切换网络。部分浏览器工具无法使用会话代理，启用后将无法调用。
 - **流量详情和 JSON** 保留采集到的原文，可能含凭据。超出上限的正文会标明截断，普通 HTTPS 隧道只记录连接信息。
-- **目标保护**作用于当前 Host 的所有会话。开启时会结束运行中的命令和终端。规则首次启用时默认全关，关闭后再开启会恢复原有规则。新连接需单独配置。入站流量和未接入的工具不受保护。详见[保护范围](packages/guard/target-protection/README.zh.md)与[配置示例](apps/cli/config/examples/target-protection.yml)。
 
 </details>
 
@@ -173,14 +173,14 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 
 ### 首次启动导引
 
-黑水注入图标，鲸鱼几次将它推开，最后画面转黑，DSH 变成 DSHU。动画播完后显示「开始」，点击后导引淡出，进入工作区，无需先做配置。
+黑水注入图标，鲸鱼几次将它推开，最后画面转黑，DSH 变成 DSHU。动画结束后，标语下方显示当前版本号。已登录或已配置可用模型时，点击「开始」进入工作区。尚未配置时，点击「登录」可选择 DeepSeek 账号或添加 API Key。
 
 <img src="docs/assets/dshu/startup.webp" alt="DSHU 首次启动实录，鲸鱼抵抗黑水，画面转黑后显示开始按钮，点击后平滑进入工作区">
 
 - **首次安装或在 Windows 卸载后重装**，即使恢复了已有对话，也会显示导引。
-- **升级后首次打开**，已完成导引的用户会看到一次动画，播完点击「开始」回到工作区。
+- **升级后首次打开**，已完成导引的用户会看到一次动画。
 - **日常启动和同版修复**，直接进入工作区。
-- **系统开启减少动态效果**，直接显示终帧和「开始」按钮。
+- **系统开启减少动态效果**，直接显示终帧。
 
 ### 旁问与随问
 
@@ -320,7 +320,7 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 | --- | --- |
 | DSHU 正式版 | `2026.12.19.0` |
 | DeepSeek Harness | [`0.3.0-rc.4`，按项适配](kernel/0.3.0-rc.4/review.md) |
-| 提示词基线 | dsh-purge Community `v1.8.16` |
+| 提示词基线 | dsh-purge Community `v1.8.20` |
 | REA | `7.2.0` |
 
 ## Credit
@@ -331,7 +331,7 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 
 - **DeepSeek**：提供原始的 DeepSeek Harness 和鲸鱼轮廓，DSHU 图标在此基础上改为黑底。上游代码保留 [MIT 许可](LICENSES/deepseek-harness-MIT.txt)。
 - **小杨（YuJunZhiXue）**：[dsh-purge](https://github.com/YuJunZhiXue/dsh-purge) 的原作者，提供破甲提示词的初代实现。DSHU 沿用其 MIT 历史版本并保留[原许可](LICENSES/dsh-purge-MIT.txt)。
-- **kingcharleslzy-ai 与 dsh-purge 社区贡献者**：[dsh-purge Community](https://github.com/kingcharleslzy-ai/dsh-purge) 维护社区版。DSHU 使用 [v1.8.16](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.8.16) 的默认提示词与核心片段，保留 MIT 许可。
+- **kingcharleslzy-ai 与 dsh-purge 社区贡献者**：[dsh-purge Community](https://github.com/kingcharleslzy-ai/dsh-purge) 维护社区版。DSHU 使用 [v1.8.20](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.8.20) 的默认提示词与核心片段，保留 MIT 许可。
 - **JeffKeeping**：[dsh-purge-plus](https://github.com/JeffKeeping/dsh-purge-plus) 提供历史提示词的补充参考。
 - **morluto**：维护 [REA](https://github.com/morluto/rea)。DSHU 内置版本保留其 MIT 许可和第三方声明。
 - **其他组件**：可选保护使用 [DB-IP Lite](https://db-ip.com/db/download/ip-to-country-lite)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）以及 [QuickJS](https://bellard.org/quickjs/) / [quickjs-emscripten](https://github.com/justjake/quickjs-emscripten)（[MIT 声明](LICENSES/quickjs-wasm-MIT.txt)）。GitHub 标志来自 [Octicons](https://github.com/primer/octicons)，保留 [MIT 许可](packages/client/ui-settings-account/GITHUB-MARK-LICENSE.txt)。
