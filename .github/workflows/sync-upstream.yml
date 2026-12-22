@@ -2,21 +2,20 @@ name: Sync upstream
 on:
   schedule: [{ cron: '30 18 * * *' }]   # 每天 02:30 Asia/Shanghai
   workflow_dispatch:
-permissions: { contents: write }
+permissions: { contents: write, pull-requests: write }
 jobs:
   sync:
+    outputs:
+      synced: ${{ steps.merge.outputs.synced }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
         with: { fetch-depth: 0 }
-      - run: |
-          git remote add upstream https://github.com/Water-Run/deepseek-harness-uncensored.git
-          git fetch upstream main
-          git merge-base --is-ancestor upstream/main HEAD && { echo up-to-date; exit 0; }
-          git config user.name github-actions[bot]
-          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git merge upstream/main --no-edit || { git push origin main; exit 0; }  # 冲突时留给人工
-          git push origin main
+      - name: Merge upstream main into fork main
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node apps/desktop-publisher/src/sync-upstream.mjs
       - name: Verify fork identities survived the sync
         run: |
           set -euo pipefail
