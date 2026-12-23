@@ -39,7 +39,51 @@ const FORK_BUILD_KEYS = ['DSH_CLIENT_FORK_VERSION', 'DSH_CLIENT_UPSTREAM_VERSION
   'DSH_CLIENT_PURGE_REPO', 'DSH_CLIENT_PURGE_VERSION',
   'DSH_CLIENT_REA_VERSION', 'DSH_CLIENT_REA_COMMIT', 'DSH_CLIENT_REA_DATE', 'DSH_CLIENT_REA_REPOSITORY',
   'DSH_CLIENT_SEEP_COMMIT', 'DSH_CLIENT_SEEP_DATE', 'DSH_CLIENT_SEEP_REPOSITORY',
-  'DSH_CLIENT_SEEP_ARTICLES', 'DSH_CLIENT_SEEP_NOTES', 'DSH_CLIENT_SEEP_REFERENCES'] as const
+  'DSH_CLIENT_SEEP_ARTICLES', 'DSH_CLIENT_SEEP_NOTES', 'DSH_CLIENT_SEEP_REFERENCES',
+  'DSH_CLIENT_DEFENSE_COUNT', 'DSH_CLIENT_DEFENSE_COMMIT', 'DSH_CLIENT_DEFENSE_REPOSITORY',
+  'DSH_CLIENT_KUNA_VERSION', 'DSH_CLIENT_KUNA_LICENSE', 'DSH_CLIENT_KUNA_REPOSITORY'] as const
+
+/** Verify the exact text that ships in the Security guide before advertising it in About. */
+function defenseEnvironment(root: string, pin: unknown): Record<string, string> {
+  const path = resolve(root, 'packages/client/ui-agent-preset/src/client/security-references.json')
+  if (pin === undefined && !existsSync(path)) return {}
+  if (!isObject(pin) || pin.repository !== 'https://github.com/swisskyrepo/PayloadsAllTheThings'
+    || pin.edition !== 'defensive-excerpts' || pin.license !== 'MIT'
+    || typeof pin.commit !== 'string' || !/^[a-f0-9]{40}$/u.test(pin.commit)) {
+    throw new Error('product.json must identify the PayloadsAllTheThings defensive excerpts and MIT license')
+  }
+  const bytes = readFileSync(path)
+  if (createHash('sha256').update(bytes).digest('hex') !== pin.sha256) {
+    throw new Error('PayloadsAllTheThings excerpt digest differs from product.json')
+  }
+  const mirrorPath = resolve(root, 'packages/skill/skill-playbooks/assets/shared/security-references.json')
+  if (existsSync(mirrorPath) && createHash('sha256').update(readFileSync(mirrorPath)).digest('hex') !== pin.sha256) {
+    throw new Error('PayloadsAllTheThings playbooks excerpt digest differs from product.json')
+  }
+  const data: unknown = JSON.parse(bytes.toString('utf8'))
+  if (!isObject(data) || data.project !== 'PayloadsAllTheThings' || data.revision !== pin.commit
+    || typeof data.license !== 'string' || !data.license.includes('Copyright (c) 2019 Swissky')
+    || !Array.isArray(data.entries) || data.entries.length === 0) {
+    throw new Error('Missing PayloadsAllTheThings excerpts, license or matching source revision')
+  }
+  const topics = new Set<string>()
+  const entries: readonly unknown[] = data.entries
+  for (const entry of entries) {
+    if (!isObject(entry) || typeof entry.topic !== 'string' || !entry.topic.trim() || topics.has(entry.topic)
+      || !isNonNegativeInteger(entry.line) || !entry.line || typeof entry.blob !== 'string' || !/^[a-f0-9]{40}$/u.test(entry.blob)
+      || !isObject(entry.zh) || !isObject(entry.en)
+      || ![entry.keywords, entry.excerpt, entry.zh.title, entry.zh.fix, entry.zh.verify, entry.en.fix, entry.en.verify]
+        .every(field => typeof field === 'string' && field.trim())) {
+      throw new Error('Duplicate or incomplete PayloadsAllTheThings topic')
+    }
+    topics.add(entry.topic)
+  }
+  return {
+    DSH_CLIENT_DEFENSE_COUNT: String(topics.size),
+    DSH_CLIENT_DEFENSE_COMMIT: pin.commit,
+    DSH_CLIENT_DEFENSE_REPOSITORY: pin.repository,
+  }
+}
 
 /** Product-owned fork labels; repositories without product.json retain their selected build identity. */
 function forkBuildEnvironment(root: string, environment: NodeJS.ProcessEnv): ClientBuildEnvironment {
@@ -105,6 +149,23 @@ function forkBuildEnvironment(root: string, environment: NodeJS.ProcessEnv): Cli
       DSH_CLIENT_SEEP_REFERENCES: String(articles.exeReverseReferences),
     })
   }
+  const kuna: Record<string, string> = {}
+  if (product.kuna !== undefined) {
+    const component = product.kuna
+    if (!isObject(component) || typeof component.version !== 'string' || !component.version.trim()
+      || component.license !== 'Apache-2.0' || component.repository !== 'https://github.com/Noelo-Lab/kuna') {
+      throw new Error('product.json must record the Kuna version, license and repository from the third-party notices')
+    }
+    const runtime: unknown = JSON.parse(readFileSync(resolve(root, 'scripts/primary-runtime/lock.json'), 'utf8'))
+    if (!isObject(runtime) || runtime.kunaVersion !== component.version) {
+      throw new Error('The desktop runtime Kuna version must match product.json')
+    }
+    Object.assign(kuna, {
+      DSH_CLIENT_KUNA_VERSION: component.version,
+      DSH_CLIENT_KUNA_LICENSE: component.license,
+      DSH_CLIENT_KUNA_REPOSITORY: component.repository,
+    })
+  }
   const desktop: unknown = JSON.parse(readFileSync(resolve(root, 'apps/desktop/package.json'), 'utf8'))
   const cli: unknown = JSON.parse(readFileSync(resolve(root, 'apps/cli/package.json'), 'utf8'))
   if (!isObject(desktop) || desktop.version !== product.version || !isObject(cli) || cli.dshProductVersion !== product.version) {
@@ -122,6 +183,8 @@ function forkBuildEnvironment(root: string, environment: NodeJS.ProcessEnv): Cli
     ...OFFICIAL_CLIENT_BUILD_ENVIRONMENT,
     ...rea,
     ...seep,
+    ...defenseEnvironment(root, product.payloads),
+    ...kuna,
     DSH_CLIENT_FORK_VERSION: displayProductVersion(environment.DSH_DESKTOP_BUILD_VERSION ?? product.version),
     DSH_CLIENT_UPSTREAM_VERSION: product.upstreamVersion,
     ...(upstreamCommit === undefined ? {} : { DSH_CLIENT_UPSTREAM_COMMIT: upstreamCommit }),

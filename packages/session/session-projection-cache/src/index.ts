@@ -69,9 +69,9 @@ declare module '@deepseek-ai/cordis' {
 /**
  * Plugin config. Both throttle triggers are deployment choices with no
  * universally correct value, so the composition states them explicitly
- * (cordis.yml); the three mandatory write points (session creation,
- * `turn/end`, and session disposal) are policy, not tunables, and always
- * fire.
+ * (cordis.yml); the four mandatory write points (session creation,
+ * `turn/end`, `session/title`, and session disposal) are policy, not tunables,
+ * and always fire.
  */
 export interface Config {
   /** Committed events per session that force a durable checkpoint write between mandatory points. */
@@ -111,9 +111,9 @@ interface DirtyState {
 /**
  * The persisted projection cache service. Opens the `session_projcache`
  * domain at init, checkpoints live sessions on a throttled write-behind
- * (count/interval triggers from {@link Config}) plus three mandatory points —
- * session creation, `turn/end`, and session disposal (the live-to-cold
- * moment) — and serves the
+ * (count/interval triggers from {@link Config}) plus four mandatory points —
+ * session creation, `turn/end`, `session/title`, and session disposal (the
+ * live-to-cold moment) — and serves the
  * cached rows for a session header. Every durable write is fail-soft:
  * failures log a warning and the cache self-heals on the next write.
  */
@@ -125,6 +125,9 @@ export class SessionProjectionCache extends Service {
   private table?: KvTable<SessionId, CheckpointRecord>
   private readonly dirty = new Map<Session, DirtyState>()
   private readonly deleted = new Set<SessionId>()
+  private writeSequence = 0
+  private readonly lastWrittenOrder = new Map<SessionId, number>()
+  private readonly inFlight = new Set<Promise<void>>()
 
   constructor(ctx: Context, public config: Config) {
     super(ctx, 'sessionProjectionCache')
@@ -149,6 +152,10 @@ export class SessionProjectionCache extends Service {
   protected async [Service.init](): Promise<void> {
     const domain = await this.ctx.storageDomain.open(projectionCacheDomainSpec)
     this.ctx.effect(() => () => domain.close(), 'sessionProjectionCache.domainClose')
+    // Registered after domainClose so Cordis LIFO disposal drains in-flight flushes before the domain closes.
+    this.ctx.effect(() => async () => {
+      await Promise.allSettled([...this.inFlight])
+    }, 'sessionProjectionCache.drain')
     this.table = domain.table('sessions')
     this.installWritePath()
   }
@@ -206,6 +213,7 @@ export class SessionProjectionCache extends Service {
     keys?: ProjectionKeySelection,
     options?: CachedSnapshotOptions,
   ): ProjectionSnapshot | undefined {
+    if (this.deleted.has(meta.id)) return undefined
     const expected = lifecycleIdentityOf(meta)
     const record = this.requireTable().get(meta.id)
     if (record === undefined) return undefined
@@ -276,19 +284,29 @@ export class SessionProjectionCache extends Service {
     if (this.deleted.has(session.id)) return
     const rows = this.ctx.sessionProjections.checkpoint(session)
     this.markClean(session)
-    // Durability barrier: the checkpoint cut was taken above, so flushing
-    // AFTER it guarantees every event inside the cut is durably logged
-    // before the cache row lands — a crash can leave the cache behind the
-    // log (longer tail replay) but never ahead of it (phantom values folded
-    // from events no stored log contains). At detach the store entry is
-    // already gone; persistence's own retirement drain covers that path and
-    // any residual overreach is caught by the cold read's anchored floor.
-    if (this.ctx.sessions.get(session.id) === session) await this.ctx.sessions.flush(session)
-    await this.put(
-      session.id,
-      identityOf(session.header, session.inheritedEventCount),
-      rows,
-    )
+    const cutOrder = ++this.writeSequence
+    const run = (async () => {
+      // Durability barrier: the checkpoint cut was taken above, so flushing
+      // AFTER it guarantees every event inside the cut is durably logged
+      // before the cache row lands — a crash can leave the cache behind the
+      // log (longer tail replay) but never ahead of it (phantom values folded
+      // from events no stored log contains). At detach the store entry is
+      // already gone; persistence's own retirement drain covers that path and
+      // any residual overreach is caught by the cold read's anchored floor.
+      if (this.ctx.sessions.get(session.id) === session) await this.ctx.sessions.flush(session)
+      await this.put(
+        session.id,
+        identityOf(session.header, session.inheritedEventCount),
+        rows,
+        cutOrder,
+      )
+    })()
+    this.inFlight.add(run)
+    try {
+      await run
+    } finally {
+      this.inFlight.delete(run)
+    }
   }
 
   /**
@@ -329,12 +347,17 @@ export class SessionProjectionCache extends Service {
   // --- write-behind (throttle + mandatory points) ---
 
   private installWritePath(): void {
-    // Every committed event advances the dirty counter; turn/end is a
-    // mandatory point (the durable value most reads want is the turn-final
-    // one), count/interval throttle the in-turn stream.
+    // Every committed event advances the dirty counter; `turn/end` and
+    // `session/title` are mandatory points (listing reads expect turn-final
+    // values and renamed or async-generated titles immediately after cold
+    // restart), while count/interval throttle the in-turn stream.
     this.ctx.on('session/event', (session: Session, event: SessionEvent) => {
-      if (event.type === 'turn/end') {
-        void this.flushSoft(session, 'turn/end')
+      const eventType: string = event.type
+      if (eventType === 'turn/end'
+        || eventType === 'turn/start'
+        || eventType === 'session/title'
+        || eventType === 'agent-preset/selected') {
+        void this.flushSoft(session, eventType)
         return
       }
       const state = this.dirty.get(session) ?? { pending: 0, timer: undefined }
@@ -406,12 +429,19 @@ export class SessionProjectionCache extends Service {
   }
 
   /** Replace one session's stored record with its log identity and a detached snapshot of `rows`. */
-  private async put(id: SessionId, identity: CheckpointIdentity, rows: ProjectionCheckpoint): Promise<void> {
+  private async put(
+    id: SessionId,
+    identity: CheckpointIdentity,
+    rows: ProjectionCheckpoint,
+    cutOrder?: number,
+  ): Promise<void> {
     if (this.deleted.has(id)) return
+    if (cutOrder !== undefined && (this.lastWrittenOrder.get(id) ?? 0) > cutOrder) return
     const detached = snapshotJsonValue(rows)
     if (detached === undefined) {
       throw new TypeError('projection checkpoint is not losslessly JSON-serializable (a unit state violates the plain-JSON contract)')
     }
+    if (cutOrder !== undefined) this.lastWrittenOrder.set(id, cutOrder)
     await this.requireTable().put(id, { identity, rows: detached as CheckpointRecord['rows'] })
   }
 

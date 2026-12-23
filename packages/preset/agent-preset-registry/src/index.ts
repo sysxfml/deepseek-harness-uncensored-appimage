@@ -28,6 +28,7 @@ import { ModeSwitchPermission } from './switch-policy.ts'
 import { SecurityEntryPermission } from './security-entry.ts'
 import { SensitiveConfirmationPermission } from './sensitive-confirmations.ts'
 import { entryListProblem, type PresetDefinition } from './definition.ts'
+import { sortSpecialModes } from './mode-order.ts'
 import type { AgentPreset, Config } from './preset.ts'
 import { agentPresetProjectionDefinition } from './session.ts'
 import { auditRows, leakedServices, mountPreset, serviceForMount, type PresetMount } from './mount.ts'
@@ -83,6 +84,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
     newConversationDefault: z.union([
       z.const('always-default'), z.const('last-conversation'), z.const('last-conversation-in-workspace'),
     ]).default('always-default').volatile(),
+    modeOrder: z.array(z.string()).default([]).volatile(),
   })
   private agentPresetProjectionHandle!: ProjectionHandle<string | null>
   private readonly owner: Context
@@ -544,13 +546,14 @@ export class AgentPresetRegistry extends TypertRemoteService {
     return rows.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.id.localeCompare(b.id))
   }
 
-  /** Read the selection roster.
-   * @returns Current presets, each marked when it is the default.
+  /** Read the selection roster in the configured display order.
+   * @returns Current presets, each marked when it is the default; only `security`, `reverse`, and `writing` permute their slots.
    */
   @Remote('list')
   async remoteExportList(): Promise<AgentPresetRoster> {
     const defaultId = this.defaultId
-    return { presets: (await this.list()).filter(row => this.definitions.get(row.id)?.config.hidden !== true)
+    const visible = (await this.list()).filter(row => this.definitions.get(row.id)?.config.hidden !== true)
+    return { presets: sortSpecialModes(visible, this.config.modeOrder.get())
       .map(row => ({ ...row, isDefault: row.id === defaultId })) }
   }
 
@@ -824,10 +827,12 @@ export class AgentPresetRegistry extends TypertRemoteService {
   }
 
   /** Read plugin rows without creating an Agent.
-   * @returns Current declaration metadata and activation states.
+   * @returns Current declaration metadata and activation states in display order.
    */
-  compositionInventory(): Promise<AgentPresetComposition[]> {
-    return Promise.all([...this.definitions.values()].map(async (record) => {
+  async compositionInventory(): Promise<AgentPresetComposition[]> {
+    const records = [...this.definitions.values()].sort((a, b) =>
+      (a.config.order ?? Infinity) - (b.config.order ?? Infinity) || a.config.id.localeCompare(b.config.id))
+    const rows = await Promise.all(records.map(async (record) => {
       const { id, name, description } = record.config
       const broken = await this.diagnostic(record)
       const read = definitionComposition(record.config.plugins, () => { throw new Error('Inactive definition') })
@@ -836,6 +841,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
         ...(broken === undefined ? {} : { broken }),
         rows: record.generation === undefined ? ('rows' in read ? read.rows : []) : mountedCompositionRows(record.generation.mount.tree) }
     }))
+    return sortSpecialModes(rows, this.config.modeOrder.get())
   }
 }
 export default AgentPresetRegistry

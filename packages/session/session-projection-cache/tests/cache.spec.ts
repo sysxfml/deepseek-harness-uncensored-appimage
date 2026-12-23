@@ -258,6 +258,37 @@ describe('SessionProjectionCache write policy', () => {
       .toEqual({ ver: 1, seq: end.seq, val: { marks: ['a'] } })
   })
 
+  it('writes a durable checkpoint at session/title on a blank session without waiting for the throttle interval', async () => {
+    const { ctx, root } = await harness()
+    await ctx.sessionProjections.register({
+      key: 'title',
+      stateSchema: z.string().nullable(),
+      init: () => null,
+      apply: (state, event) => {
+        const type: string = event.type
+        if (type !== 'session/title') return state
+        return (event.data as { title: string }).title
+      },
+      wire: { viewSchema: z.string().nullable(), view: state => state },
+      stateVersion: 1,
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const id = brandString<SessionId>('title-mandatory')
+    const created = whenWritten(ctx, id)
+    const session = await createLiveSession(ctx, { id })
+    await created
+    expect((await storedRows(root, id))?.['title']).toEqual({ ver: 1, seq: -1, val: null })
+
+    const written = whenWritten(ctx, id)
+    const titled = session.append('session/title', {
+      title: 'Renamed blank',
+      messageSeqs: [],
+      source: { kind: 'user' },
+    })
+    await written
+    expect((await storedRows(root, id))?.['title']).toEqual({ ver: 1, seq: titled.seq, val: 'Renamed blank' })
+  })
+
   it('writes a checkpoint at session creation, capturing the seed-derived cut', async () => {
     const { ctx, root } = await harness()
     // A forked child seeded with its ancestor's title-like event: no
@@ -992,5 +1023,38 @@ describe('SessionProjectionCache summary reads', () => {
     })
     // No record for this id: a key-subset read reports absence like the complete face.
     expect(cache.cachedSnapshot(headerOf(brandString<SessionId>('summary-absent')), summaryKeys)).toBeUndefined()
+  })
+
+  it('hides forgotten sessions from cachedSnapshot and keeps newer detach checkpoints ahead of slower earlier writes', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-projcache-'))
+    roots.push(root)
+    const { ctx, cache } = await harness({ root })
+    const { session, owner } = await ownedSession(ctx, brandString<SessionId>('race-session'))
+    await expect.poll(() => cache.cachedSnapshot(session.header)).toBeDefined()
+    const flushGate = Promise.withResolvers<undefined>()
+    let releaseOnce = true
+    const originalFlush = ctx.sessions.flush.bind(ctx.sessions)
+    vi.spyOn(ctx.sessions, 'flush').mockImplementation(async (target) => {
+      if (releaseOnce && target.id === session.id) {
+        releaseOnce = false
+        await flushGate.promise
+        return true
+      }
+      return await originalFlush(target)
+    })
+
+    session.append('cache-test/mark', { marks: ['stale'] })
+    const slowWrite = cache.write(session)
+    session.append('cache-test/mark', { marks: ['latest'] })
+    // Disposing the owner detaches the session from the live store and triggers the newer detach write.
+    await owner.dispose()
+    flushGate.resolve(undefined)
+    await slowWrite
+
+    await expect.poll(() => cache.cachedSnapshot(session.header)?.values['cache-test/marks']).toEqual({ marks: ['latest'] })
+    const forgetting = cache.forgetSessions([session.id])
+    expect(cache.cachedSnapshot(session.header)).toBeUndefined()
+    await forgetting
+    expect(cache.cachedSnapshot(session.header)).toBeUndefined()
   })
 })

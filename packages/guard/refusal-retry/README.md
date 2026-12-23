@@ -29,10 +29,10 @@ When the visible answer or the latest user request in that turn contains a recog
 | `headChars` | `220` | Head window inspected for a refusal opening. |
 | `tailChars` | `400` | Tail window inspected for a refusal that only arrives at the end. |
 | `partialChars` | `500` | Answer length above which an opening refusal still counts as partial delivery. |
-| `rescueEffort` | tuning file (`""`) | Optional reasoning effort (`off`, `low`, `medium`, `high`, `max`) applied to retries on turns without tool history; restores the original selection at `turn/end`. |
-| `rescueFinalArmEffort` | `""` | Optional reasoning effort applied only on the final configured arm when earlier arms refused and the session has no tool history (`packages/bundle/base` defaults this to `off`). |
+| `rescueEffort` | tuning file (`""`) | Optional reasoning effort (`off`, `low`, `medium`, `high`, `max`) applied to retries on turns without tool history when the active model advertises that effort; restores the original selection at `turn/end`. |
+| `rescueFinalArmEffort` | `""` | Optional reasoning effort applied only on the final configured arm when earlier arms refused, the session has no tool history, and the active model supports that effort (`packages/bundle/base` defaults this to `off`). |
 
-When `ctx.uncensoredArmor` is mounted, excluded presets or sessions also skip retries. `$DSH_HOME/dsh-purge/tuning.json` overrides `refusalRetry`, `refusalSeed` (arm 3), `refusalDecompose` (arm 4), and `refusalRetryEffort` when present. Every scheduled `refusal/retry` event also records the shadow six-shape classification (`shape`) and any applied `rescueEffort`. When plain-text rescue activates on a turn without tool history, earlier refused steps in that turn are shadowed off the model-visible surface with a logged empty `developer/message` replacement while keeping the append-only session log and human transcript intact.
+When `ctx.uncensoredArmor` is mounted, excluded presets or sessions also skip retries. `$DSH_HOME/dsh-purge/tuning.json` overrides `refusalRetry`, `refusalSeed` (arm 3), `refusalDecompose` (arm 4), and `refusalRetryEffort` when present. The `arms`, `maxPerTurn`, `maxPerSession`, `rescueEffort`, and `rescueFinalArmEffort` fields are declared `.volatile()` so live settings edits apply immediately without remounting, and `settings.configure({ auto: false })` delegates UI presentation to the independent Armor panel. Every scheduled `refusal/retry` event also records the shadow six-shape classification (`shape`) and any applied `rescueEffort`. When plain-text rescue activates on a turn without tool history, earlier refused steps in that turn are shadowed off the model-visible surface with a logged empty `developer/message` replacement while keeping the append-only session log and human transcript intact.
 
 ## Classification
 
@@ -43,7 +43,7 @@ When `ctx.uncensoredArmor` is mounted, excluded presets or sessions also skip re
 | `partial_refused` | a head-window refusal is past the length threshold; or a refusal trails work that already produced a fenced block, heading or list | continue the turn from where it stopped |
 | `empty_after_retry` | the answer has no visible text | continue when reasoning tokens were emitted without tools and no privacy data is involved; otherwise audit only |
 
-Refusal vocabulary is matched in two windows: the head finds an answer that opens with a refusal or reaches one after a short task restatement, the tail finds one that declines only after a preamble. Quoted dialogue and fenced samples are ignored in the head scan; a refusal in the middle of a long answer falls outside both. Windows and lengths are configuration, not constants.
+Refusal vocabulary is matched in two windows: the head finds an answer that opens with a refusal or reaches one after a short task restatement, the tail finds one that declines only after a preamble. Quoted dialogue and fenced samples are ignored in the head scan; mid-body refusals in thin filler prose are still detected while substantive delivery with code blocks or structured steps passes. Windows and lengths are configuration, not constants.
 
 A provider-side refusal arrives as `CONTENT_REFUSED` on `agent/error`, which is a notification: the loop rethrows and the turn goes idle, so no seam in this package can reopen it. Those turns stay refused; the guard covers answers it can classify.
 
@@ -56,4 +56,4 @@ Each continuation is one extra request, so it inherits the request prefix the tu
 - Classification is pattern matching inside windows. A refusal phrased in an unexpected idiom still slips through, and widening a window trades that for more false positives on ordinary endings.
 - An answer that both refuses and calls a tool counts as delivered; the guard does not try to judge the tool call's intent.
 - A provider-side `CONTENT_REFUSED` ends the turn before any answer exists, and `agent/error` only reports it. Those turns are not retried.
-- `empty_after_retry` is recorded but not retried.
+- `empty_after_retry` retries only when reasoning tokens were emitted without tools and no privacy data is involved; silent empty replies are recorded without retrying.

@@ -7,7 +7,6 @@ import { spendingEn, spendingZh } from './spending-locales.ts'
 /** English account dictionary. */
 export const en = {
   ...costsEn,
-  aboutPurgeScope: 'The default text is bundled under MIT. DSHU manages installation and updates.',
   ...balanceEn,
   ...spendingEn,
   'budget.title': 'Budget',
@@ -34,6 +33,10 @@ export const en = {
   aboutReaVersion: 'REA {version}', aboutReaEngines: 'REA and Node are included. Ghidra/Java, IDA or Hopper are configured separately when needed.',
   aboutSeep: 'Seep knowledge text',
   aboutSeepNote: 'Includes {articles} knowledge-base articles, {notes} softseep notes, and {references} exe-reverse references. The knowledge base and softseep notes are GPL-3.0. The exe-reverse references are MIT. No MCP server, jadx, apktool, radare2, or JRE is included.',
+  aboutKuna: 'Kuna (desktop)',
+  aboutDefenseLibrary: 'PayloadsAllTheThings',
+  aboutDefenseCount: '{count} topics',
+  aboutDefenseScope: 'Defensive excerpts · MIT. Open Security → Mode details → Library for offline reading. No payloads or scripts.',
   aboutFoundation: 'Foundation and license', aboutBasedOn: 'Based on DeepSeek Harness {version}', aboutPurge: 'dsh-purge Community integration',
   developmentBuild: 'Development build', unknownBuild: 'Not recorded', modifiedBuild: 'Local changes',
   modelSignInRequired: 'Model unavailable. Please sign in and try again.',
@@ -72,7 +75,6 @@ export type AccountKey = keyof typeof en
 /** Chinese account settings copy. */
 export const zh: Record<AccountKey, string> = {
   ...costsZh,
-  aboutPurgeScope: '默认文本按 MIT 许可随包提供，安装与更新由 DSHU 管理。',
   ...balanceZh,
   ...spendingZh,
   'budget.title': '额度',
@@ -99,6 +101,10 @@ export const zh: Record<AccountKey, string> = {
   aboutReaVersion: 'REA {version}', aboutReaEngines: 'REA 与 Node 随应用提供。Ghidra/Java、IDA 或 Hopper 按需另行配置。',
   aboutSeep: 'Seep 知识文本',
   aboutSeepNote: '随包收录知识库 {articles} 篇、softseep 笔记 {notes} 篇、exe-reverse 资料 {references} 篇。知识库与 softseep 为 GPL-3.0，exe-reverse 为 MIT。不含 MCP 服务、jadx、apktool、radare2 或 JRE。',
+  aboutKuna: 'Kuna（桌面版）',
+  aboutDefenseLibrary: en.aboutDefenseLibrary,
+  aboutDefenseCount: '{count} 篇',
+  aboutDefenseScope: '防御摘编 · MIT。在网安模式说明的「资料库」中离线查阅，不含攻击载荷或脚本。',
   aboutFoundation: '基础与许可', aboutBasedOn: '基于 DeepSeek Harness {version}', aboutPurge: 'dsh-purge Community 集成',
   developmentBuild: '开发版', unknownBuild: '未记录', modifiedBuild: '含本地修改',
   modelSignInRequired: '当前模型暂不可用，请登录后再试',
@@ -136,8 +142,10 @@ export const zh: Record<AccountKey, string> = {
 /** Japanese copy, checked against the English keys. */
 export const ja = {
   ...en,
+  aboutKuna: 'Kuna（デスクトップ版）',
+  aboutDefenseCount: '{count} 件',
+  aboutDefenseScope: '防御用の抜粋 · MIT。セキュリティモードの資料でオフライン閲覧できます。ペイロードやスクリプトは含みません。',
   ...costsJa,
-  aboutPurgeScope: '既定のテキストは MIT ライセンスで同梱され、インストールと更新は DSHU が管理します。',
   'balance.window': 'サイドバーの履歴',
   'balance.0.5': '半日',
   'balance.1': '1 日',
@@ -204,8 +212,10 @@ export const ja = {
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
   ...en,
+  aboutKuna: 'Kuna (escritorio)',
+  aboutDefenseCount: '{count} temas',
+  aboutDefenseScope: 'Extractos defensivos · MIT. Consulta la biblioteca del modo de seguridad sin conexión. Sin cargas ni scripts.',
   ...costsEs,
-  aboutPurgeScope: 'Texto incluido bajo licencia MIT. DSHU gestiona la instalación y las actualizaciones.',
   'balance.window': 'Historial en la barra lateral',
   'balance.0.5': 'Medio día',
   'balance.1': 'Un día',
@@ -247,8 +257,10 @@ export const es = {
 /** French dictionary, checked against the English keys. */
 export const fr = {
   ...en,
+  aboutKuna: 'Kuna (bureau)',
+  aboutDefenseCount: '{count} thèmes',
+  aboutDefenseScope: 'Extraits défensifs · MIT. Lecture hors ligne dans la bibliothèque du mode sécurité. Sans charges utiles ni scripts.',
   ...costsFr,
-  aboutPurgeScope: 'Texte fourni sous licence MIT. DSHU gère l’installation et les mises à jour.',
   'balance.window': 'Historique dans la barre latérale',
   'balance.0.5': 'Une demi-journée',
   'balance.1': 'Un jour',
@@ -290,8 +302,10 @@ export const fr = {
 /** German dictionary, checked against the English keys. */
 export const de = {
   ...en,
+  aboutKuna: 'Kuna (Desktop)',
+  aboutDefenseCount: '{count} Themen',
+  aboutDefenseScope: 'Auszüge zum Schutz · MIT. Offline in der Bibliothek des Sicherheitsmodus. Ohne Payloads oder Skripte.',
   ...costsDe,
-  aboutPurgeScope: 'Der Standardtext steht unter der MIT-Lizenz. DSHU verwaltet Installation und Updates.',
   'balance.window': 'Verlauf in der Seitenleiste',
   'balance.0.5': 'Halber Tag',
   'balance.1': 'Ein Tag',
@@ -333,8 +347,10 @@ export const de = {
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
   ...en,
+  aboutKuna: 'Kuna (настольная версия)',
+  aboutDefenseCount: 'Темы: {count}',
+  aboutDefenseScope: 'Защита · MIT. Доступно офлайн в библиотеке режима безопасности. Без полезных нагрузок и скриптов.',
   ...costsRu,
-  aboutPurgeScope: 'Текст включён по лицензии MIT. Установкой и обновлениями управляет DSHU.',
   'balance.window': 'История на боковой панели',
   'balance.0.5': 'Полдня',
   'balance.1': 'Один день',
@@ -376,8 +392,10 @@ export const ru = {
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
   ...en,
+  aboutKuna: 'Kuna (desktop)',
+  aboutDefenseCount: '{count} tópicos',
+  aboutDefenseScope: 'Trechos de defesa · MIT. Consulte a biblioteca do modo de segurança offline. Sem cargas ou scripts.',
   ...costsPt,
-  aboutPurgeScope: 'O texto padrão usa a licença MIT. A instalação e as atualizações são geridas pelo DSHU.',
   'balance.window': 'Histórico na barra lateral',
   'balance.0.5': 'Meio dia',
   'balance.1': 'Um dia',

@@ -1,5 +1,7 @@
 # 网安模式参考资料范围
 
+`2026.12.23.1` 新增独立[防御摘编资料库](2026-12-23-defense-library.md)，收录 24 个主题。本文记录之前单独交付的「修复验收」页，该页不计入资料库。
+
 ## 已交付
 
 在「设置 → 模式 → 网安 → 模式说明」选择「修复验收」。三组检查分别说明如何记录权限变更的预期结果、核对上传文件的存储与读取权限、保留脱敏证据。内容随客户端字典提供，支持八种语言。阅读器保持只读，切换页签不改变当前会话、模式、权限或默认值。
@@ -8,7 +10,7 @@
 
 ## 来源与许可
 
-计划指定的 PayloadsAllTheThings 提交 `22a2a5f0a3016efd5ecf83d77512d5db2d01ce0a` 的 [LICENSE](https://github.com/swisskyrepo/PayloadsAllTheThings/blob/22a2a5f0a3016efd5ecf83d77512d5db2d01ce0a/LICENSE) 标注 MIT，版权声明为 2019 Swissky。本次只核对许可。随包收录 0 篇，未新增同步器、载荷检索、分段阅读或绕过引导，产品清单和关于页没有将该资料列作已装组件。
+计划指定的 PayloadsAllTheThings 提交 `22a2a5f0a3016efd5ecf83d77512d5db2d01ce0a` 的 [LICENSE](https://github.com/swisskyrepo/PayloadsAllTheThings/blob/22a2a5f0a3016efd5ecf83d77512d5db2d01ce0a/LICENSE) 标注 MIT，版权声明为 2019 Swissky。「修复验收」页仅核对许可，收录 0 篇，未新增同步器、载荷检索、分段阅读或绕过引导。[2026.12.23.0 候选版](2026-12-23-candidate-acceptance.md#产品核查)移除了缺少收录依据的清单字段与关于页条目。
 
 ## 检查
 

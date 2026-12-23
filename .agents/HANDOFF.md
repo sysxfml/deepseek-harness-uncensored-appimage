@@ -1,12 +1,16 @@
 # DSHU 开发交接
 
+**2026.12.23.1 五个候选包（源码 `fa11b01c0a`）已收录 [24 个主题的网安防御摘编](requirements/2026-12-23-defense-library.md)，关于页第四格改回 PayloadsAllTheThings。** 后续主线 `1e41357c49`–`910e616621` 已完成首轮缺口收口、全仓源码深度审计三批修复与 TODO 高优先级五组收口，重打五平台安装包后方可随包交付。下文 `2026.12.23.0` 的实包结果只适用于旧版。
+
 [项目资料索引](requirements/README.md) · [开发清单](TODO.md) · [发布稿](../发布稿/README.md)
 
 当前正式版为 [v2026.12.19.0](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.19.0)。查看[五包验收记录](requirements/2026-12-19-release-acceptance.md)、[发行说明](../发布稿/Release-2026.12.19.0.md)。
 
 ## 下一版
 
-先看[下一版缺口与验收清单](requirements/2026-12-22-next-release-gaps.md)，再从[编号 TODO](TODO.md#下一版)接手。2026-12-22 已补充费用、统计条、关于页和更新检查的验收记录。11 已升级至账本 v5，待候选包与实账复测，03 原需求仍开放。05 的八语言更新窗口已通过三平台开发验收，04 与 05 仍需用正式候选包验证实装升级。旧版五个安装包替换入口后的导出回归不能代替新包实装。下一版还需确定版本、按[发布稿规范](../发布稿/README.md)更新文稿并补齐五个平台回执。Android 和实时摘要仍列为 [Future](TODO.md#future)。
+主线代码位于 `910e616621` 及随后的文档同步提交（已推送至 `origin/main`），在本地 `2026.12.23.1` 候选包（`fa11b01c0a`）基础上已完成十三笔功能与加固提交：`1e41357c49`–`b4c2100dd7` 完成空会话改名落盘、独立破甲面板、网安只读参考库工具、ASAR 解包、2027 节假日、许可真值表、代理防漏、写作排除 CUA、缓存/账本/更新器/关于页加固；`e4efa4651e` 为更新检查接入所选路线并补齐 Linux 安装前 SHA-512 校验与下载限流记录；`0c75a1de30` 修复余额稀疏窗口基线保留、精确十进制比较、窗口样本计数与清理后滑块锁死；`dcc401ecb8` 优化费用报表节流与范围摘要、统一 `origin === 'side'` 旁问归账并修正空白旁问、未定价 `≥ ` 前缀与阶梯图填充；`d3e99f49eb` 修复破甲面板 `language=none`/`postPromptOrder<=0`/高优先级 `rescueEffort` 提示、补强拒答重试英文句式与短阶梯末臂判定并扩展模型来源正则；`910e616621` 修复底栏 `760px` 限宽与窄屏空行、补全 `StatPopover` 提示与 `ResizeObserver` 防护，并同步记忆页与模式配置页签的实时 `modeOrder`。详见[资料库内容与验证](requirements/2026-12-23-defense-library.md)及[未完成清单](requirements/2026-12-22-next-release-open-items.md)。
+
+`43c347720a` 对应旧候选版 `2026.12.23.0`（网安资料 0 篇），`fa11b01c0a` 对应 `2026.12.23.1`，两者均未包含上述四笔主线改动。Linux arm64 图形启动失败已定位为 Docker 默认 seccomp 禁用 userns 触发 SUID `chrome-sandbox`、按空格截断 `/opt/DeepSeek Harness Uncensored` 导致 `execvp: /opt/DeepSeek` 退出 127；正式发版前需从统一主线提交重打五平台安装包，并复验 Linux arm64 图形启动、Windows 空会话改名冷列表、远端真实模型与第三方 CLI 对照。
 
 ## 发布定义（强制）
 

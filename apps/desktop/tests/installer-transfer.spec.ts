@@ -80,9 +80,13 @@ it('rejects modified bytes of the declared size without retrying', async () => {
 })
 
 it.each([403, 429])('leaves HTTP %i for manual recovery without an automatic retry', async (status) => {
-  const request = vi.fn(async () => new Response(null, { status }))
+  const request = vi.fn(async () => new Response(null, { status, headers: { 'retry-after': '90' } }))
   const f = await fixture(request)
-  await expect(f.pending).rejects.toThrow(`HTTP ${status}`)
+  await expect(f.pending).rejects.toMatchObject({
+    message: `desktop update: HTTP ${status}`,
+    statusCode: status,
+    headers: { 'retry-after': '90' },
+  })
   expect(request).toHaveBeenCalledTimes(1)
 })
 
@@ -99,15 +103,21 @@ it('accepts system, direct and local proxy settings only', () => {
   expect(downloadRoute('http://127.0.0.1:7890')).toEqual({ proxy: 'http://127.0.0.1:7890' })
   expect(downloadRoute('socks5://localhost:1080')).toEqual({ proxy: 'socks5://localhost:1080' })
   for (const invalid of ['https://mirror.example', 'http://user@localhost:123', 'http://localhost:66000', 'file:///temp', {}]) {
-    expect(() => downloadRoute(invalid)).toThrow()
+    expect(() => downloadRoute(invalid)).toThrow('desktop update: invalid local proxy')
   }
 })
 
-it('uses the retained offset after a broken connection and verifies all bytes', async () => {
+it.each(['early EOF', 'rejected read'])('resumes from the last written byte after %s and verifies all bytes', async (kind) => {
   const response = vi.fn(async (_url: string, init: RequestInit) => {
     const offset = new Headers(init.headers).get('range')
-    return offset === null ? new Response(bytes.subarray(0, 6))
-      : new Response(bytes.subarray(6), { status: 206, headers: { 'Content-Range': 'bytes 6-11/12' } })
+    if (offset !== null) return new Response(bytes.subarray(6), { status: 206, headers: { 'Content-Range': 'bytes 6-11/12' } })
+    return new Response(new ReadableStream<Uint8Array>({
+      start(controller) { controller.enqueue(bytes.subarray(0, 6)) },
+      pull(controller) {
+        if (kind === 'early EOF') controller.close()
+        else controller.error(new Error('net::ERR_CONTENT_LENGTH_MISMATCH'))
+      },
+    }, { highWaterMark: 0 }))
   })
   const f = await fixture(response)
   expect(await readFile(await f.pending)).toEqual(bytes)

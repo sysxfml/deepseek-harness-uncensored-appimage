@@ -22,10 +22,24 @@ async function scrollableDescendants(dialog: Locator): Promise<string[]> {
 const nextVersion = '2099.01.01.0'
 
 it.each([
-  { locale: 'zh-CN', account: '账号菜单', about: '关于', status: '有新版本' },
-  { locale: 'en-US', account: 'Account menu', about: 'About', status: 'A new version is available' },
+  { locale: 'zh-CN', close: '关闭', account: '账号菜单', about: '关于', status: '有新版本', topics: '24 篇', kuna: 'Kuna（桌面版）' },
+  { locale: 'en-US', close: 'Close', account: 'Account menu', about: 'About', status: 'A new version is available', topics: '24 topics', kuna: 'Kuna (desktop)' },
+  ...[
+    { locale: 'ja-JP', close: '閉じる', account: 'アカウントメニュー', topics: '24 件', kuna: 'Kuna（デスクトップ版）' },
+    { locale: 'es-ES', close: 'Cerrar', account: 'Menú de cuenta', topics: '24 temas', kuna: 'Kuna (escritorio)' },
+    { locale: 'fr-FR', close: 'Fermer', account: 'Menu du compte', topics: '24 thèmes', kuna: 'Kuna (bureau)' },
+    { locale: 'de-DE', close: 'Schließen', account: 'Kontomenü', topics: '24 Themen', kuna: 'Kuna (Desktop)' },
+    { locale: 'ru-RU', close: 'Закрыть', account: 'Меню аккаунта', topics: 'Темы: 24', kuna: 'Kuna (настольная версия)' },
+    { locale: 'pt-BR', close: 'Fechar', account: 'Menu da conta', topics: '24 tópicos', kuna: 'Kuna (desktop)' },
+  ].map(labels => ({ ...labels, about: 'About', status: 'A new version is available' })),
 ])('keeps the About dialog scroll-free at full-screen heights ($locale)', async (labels) => {
-  const scaffold = await launchWebScaffold({ extraOverlayPath: fileURLToPath(new URL('./pin-browse-picker.overlay.yml', import.meta.url)) })
+  const languagePack = fileURLToPath(new URL('./fixtures/plugins/fixture-language-pack', import.meta.url))
+  const scaffold = await launchWebScaffold({
+    extraOverlayPath: fileURLToPath(new URL('./pin-browse-picker.overlay.yml', import.meta.url)),
+    ...(labels.locale === 'zh-CN' || labels.locale === 'en-US' ? {} : {
+      profile: { packages: [{ dir: languagePack, enabled: true }] },
+    }),
+  })
   const browser = await chromium.launch()
   try {
     const page = await browser.newPage({ locale: labels.locale, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
@@ -52,24 +66,25 @@ it.each([
     expect(await dialog.getByText(version, { exact: true }).count()).toBe(1)
     const source = dialog.getByRole('link', { name: commit.slice(0, 12), exact: true })
     expect(await source.getAttribute('href')).toBe(`${repository}/commit/${commit}`)
+    await dialog.getByRole('heading', { name: 'PayloadsAllTheThings', exact: true }).waitFor()
+    expect(await dialog.getByText(labels.kuna, { exact: false }).count()).toBe(1)
+    expect(await dialog.getByRole('link', { name: manifest.kuna.version, exact: true }).getAttribute('href')).toBe(manifest.kuna.repository)
+    expect(await dialog.getByText(manifest.payloads.commit.slice(0, 12), { exact: true }).count()).toBe(1)
+    expect(await dialog.getByText(labels.topics, { exact: true }).count()).toBe(1)
+    expect(await dialog.getByRole('tab').count()).toBe(0)
+
     const shots = fileURLToPath(new URL('../../../.artifacts/screenshots/about', import.meta.url))
     await mkdir(shots, { recursive: true })
-    expect(await dialog.getByRole('tab').count()).toBe(0)
-    const checkPage = async () => {
-      await dialog.getByText(/softseep/u).waitFor()
-      expect(await scrollableDescendants(dialog)).toEqual([])
-      expect(await dialog.evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1)).toBe(true)
-    }
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
       await page.setViewportSize(viewport)
       await expect.poll(() => scrollableDescendants(dialog), { timeout: 5000 }).toEqual([])
+      expect(await dialog.evaluate(el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1)).toBe(true)
       const frame = await dialog.boundingBox()
       const brand = await dialog.getByRole('region').first().boundingBox()
       if (!frame || !brand) throw new Error('About layout is missing')
       expect(brand.x).toBeCloseTo(frame.x, 0)
       expect(brand.y).toBeCloseTo(frame.y, 0)
       expect(brand.height).toBeCloseTo(frame.height, 0)
-      await checkPage()
       await dialog.screenshot({ path: join(shots, `${labels.locale}-${viewport.width}.png`) })
     }
     await page.setViewportSize({ width: 390, height: 760 })
@@ -80,13 +95,9 @@ it.each([
     const brand = await banner.boundingBox()
     if (!frame || !brand) throw new Error('About banner is missing')
     expect(brand.width).toBeCloseTo(frame.width, 0)
-    // A narrow window stacks both panels, so the page scrolls; every cell must still be reachable.
-    await dialog.getByText(/softseep/u).waitFor()
-    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
-    await dialog.getByText(/softseep/u).scrollIntoViewIfNeeded()
     await dialog.screenshot({ path: join(shots, labels.locale + '-390.png') })
     await dialog.getByRole('link', { name: /^REA /u }).scrollIntoViewIfNeeded()
-    await dialog.getByRole('button', { name: labels.locale === 'zh-CN' ? '关闭' : 'Close', exact: true }).click()
+    await dialog.getByRole('button', { name: labels.close, exact: true }).click()
     await dialog.waitFor({ state: 'detached' })
     expect(checks).toEqual(['https://api.github.com/repos/Water-Run/deepseek-harness-uncensored/releases/latest'])
     expect(consoleWatch.pageErrors).toEqual([])

@@ -5,7 +5,7 @@
 import type { SessionBinding } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { WeakMapWithValues } from '@deepseek-ai/dsh-util-values'
-import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import { createSnapshotStore, type ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 // Type-only: pulls the ctx.remote merge and the forwarded-event key face
@@ -91,7 +91,7 @@ export const inject = [
  */
 export function apply(ctx: ClientContext): void {
   const toolsSettings = ctx.configForms.get<{ enabled: boolean }>('ui-settings')
-  const presetSettings = ctx.configForms.get(AGENT_PRESET_SETTINGS_NS)
+  const presetSettings = ctx.configForms.get<{ modeOrder?: string[] }>(AGENT_PRESET_SETTINGS_NS)
   let active = true
   // Host preferences start at false before their first accepted document.
   const codingToolsDisabled = (): boolean => active && toolsSettings.getSnapshot().value?.enabled === false
@@ -353,22 +353,33 @@ export function apply(ctx: ClientContext): void {
     }
     // The roster reflects live declarations and the default is a settings field, so
     // both an external settings edit and a reconnect can move this row.
-    const refresh = (): void => {
+    const refreshRosters = (): void => {
       void controller.load()
       // The section reads the same roster and marks the same default, so a
       // change made from either surface converges both.
       if (section.store.getSnapshot().status !== 'idle') void section.load()
       void unboundSeat.load()
       for (const seat of seats.values) void seat.load()
+    }
+    const refresh = (): void => {
+      refreshRosters()
       // The confirmation preference is a settings field too, so an edit from
       // the settings document or another window must reach this page.
       void sensitive.load()
       void newConversationDefault.load()
       reconcile()
     }
+    let lastModeOrderKey = JSON.stringify(presetSettings.getSnapshot().value?.modeOrder ?? [])
+    const onPresetSettingsChange = (): void => {
+      reconcile()
+      const key = JSON.stringify(presetSettings.getSnapshot().value?.modeOrder ?? [])
+      if (key === lastModeOrderKey) return
+      lastModeOrderKey = key
+      refreshRosters()
+    }
     const disposers = [
       toolsSettings.subscribe(reconcile),
-      presetSettings.subscribe(reconcile),
+      presetSettings.subscribe(onPresetSettingsChange),
       ctx.remote.$on('settings/document-updated', (ns) => {
         if (ns !== AGENT_PRESET_SETTINGS_NS) return
         refresh()
@@ -417,10 +428,11 @@ export function apply(ctx: ClientContext): void {
     }
 
     const labelInjected = (sessionId: SessionId): AgentPresetLabelInjected & ModeSwitchInjected & {
+      hooks: AgentPresetLabelInjected['hooks'] & ModeSwitchInjected['hooks'] & { developerTools: ObservableSnapshot<boolean> }
       selectPreset(id: string): Promise<void>
     } => ({
       ...modeInjected(),
-      hooks: { ...modeInjected().hooks, agentPresets: controller.store },
+      hooks: { ...modeInjected().hooks, agentPresets: controller.store, developerTools: ctx.configForms.developerTools.enabled },
       load: () => controller.load(),
       selectPreset: id => modeSwitch.change(sessionId, id),
     })
@@ -475,7 +487,9 @@ export function apply(ctx: ClientContext): void {
       agentPresetSection: section.store, currentMode, configurableModes,
       developerTools: ctx.configForms.developerTools.enabled,
       newConversationDefault: newConversationDefault.state,
+      modeOrderSettings: presetSettings,
     },
+    saveModeOrder: order => presetSettings.set('modeOrder', [...order]),
     loadNewConversationDefault: () => newConversationDefault.load(),
     saveNewConversationDefault: mode => newConversationDefault.save(mode),
     load: async () => {

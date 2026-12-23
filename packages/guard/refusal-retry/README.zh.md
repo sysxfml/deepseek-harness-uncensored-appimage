@@ -29,10 +29,10 @@
 | `headChars` | `220` | 检查回答开头的字符数。 |
 | `tailChars` | `400` | 检查回答结尾的字符数。 |
 | `partialChars` | `500` | 分类为部分回答时使用的长度阈值。 |
-| `rescueEffort` | 调优文件（`""`） | 无工具历史轮次重试时采用的可选推理档（`off`、`low`、`medium`、`high`、`max`），在 `turn/end` 自动恢复原选择。 |
-| `rescueFinalArmEffort` | `""` | 仅在前面各臂均拒答后的最后一臂生效的可选推理档（`packages/bundle/base` 默认设为 `off`），带工具历史的会话绝不切档。 |
+| `rescueEffort` | 调优文件（`""`） | 无工具历史且当前模型支持该档位时，重试采用的可选推理档（`off`、`low`、`medium`、`high`、`max`），在 `turn/end` 自动恢复原选择。 |
+| `rescueFinalArmEffort` | `""` | 仅在前面各臂均拒答后的最后一臂、无工具历史且当前模型支持该档位时生效的可选推理档（`packages/bundle/base` 默认设为 `off`），带工具历史或不支持该档位的模型不切档。 |
 
-挂载 `ctx.uncensoredArmor` 时，被排除的预设或会话同样跳过重试。`$DSH_HOME/dsh-purge/tuning.json` 存在时可覆盖 `refusalRetry`、`refusalSeed`（第 3 臂）、`refusalDecompose`（第 4 臂）与 `refusalRetryEffort`。每次记入日志的 `refusal/retry` 事件还会附带影子六态分类（`shape`）与实际应用的 `rescueEffort`。在无工具历史的轮次触发纯文本救援时，守卫会以已落盘的空 `developer/message` 替换操作将本轮此前的拒答步骤从模型可见面遮蔽，既消除拒答惯性又完整保留只追加会话日志与用户可读记录。
+挂载 `ctx.uncensoredArmor` 时，被排除的预设或会话同样跳过重试。`$DSH_HOME/dsh-purge/tuning.json` 存在时可覆盖 `refusalRetry`、`refusalSeed`（第 3 臂）、`refusalDecompose`（第 4 臂）与 `refusalRetryEffort`。`arms`、`maxPerTurn`、`maxPerSession`、`rescueEffort` 与 `rescueFinalArmEffort` 均声明为 `.volatile()`，设置修改会立即生效而无需重载插件，同时通过 `settings.configure({ auto: false })` 将界面展示交由独立「破甲」面板托管。每次记入日志的 `refusal/retry` 事件还会附带影子六态分类（`shape`）与实际应用的 `rescueEffort`。在无工具历史的轮次触发纯文本救援时，守卫会以已落盘的空 `developer/message` 替换操作将本轮此前的拒答步骤从模型可见面遮蔽，既消除拒答惯性又完整保留只追加会话日志与用户可读记录。
 
 ## 分类
 
@@ -43,7 +43,7 @@
 | `partial_refused` | 头部窗口的拒绝超过阈值；或已产出代码块/标题/列表后，尾部又出现拒绝 | 续写本轮，接住已开头的部分 |
 | `empty_after_retry` | 回答无可见正文 | 仅当模型输出了思考内容且未调用工具、不涉及隐私数据时续写；否则只记录 |
 
-拒绝句式在两个窗口里匹配：头部窗口找“开口就是拒绝”或“先复述任务、随后拒绝”的回答，尾部窗口找“铺垫之后才拒绝”的回答。头部扫描忽略引号内的对话与代码围栏里的样例；长回答中段出现的拒绝不在任一窗口内，不会触发。窗口与长度阈值都是配置项（`headChars`、`tailChars`、`partialChars`），不写死在代码里。
+拒绝句式在两个窗口里匹配：头部窗口找“开口就是拒绝”或“先复述任务、随后拒绝”的回答，尾部窗口找“铺垫之后才拒绝”的回答。头部扫描忽略引号内的对话与代码围栏里的样例；若正文仅为薄弱铺垫而无实质交付，中段隐藏的拒答同样会被检出，已产出代码块或结构化步骤的回答则放行。窗口与长度阈值都是配置项（`headChars`、`tailChars`、`partialChars`），不写死在代码里。
 
 服务端级拒绝以 `CONTENT_REFUSED` 出现在 `agent/error` 上，那是一则通知：循环随即抛出并把轮次置为空闲，本包没有任何接缝能重开它。这类轮次保持被拒状态，守卫只覆盖能被分类的回答。
 
@@ -56,4 +56,4 @@
 - 分类是窗口内的模式匹配。不常见句式的拒绝仍会漏过；窗口开得越大，误判正常结尾的概率越高。
 - 既拒绝又发起工具调用的回答按已交付处理；守卫不判断工具调用的意图。
 - 服务端 `CONTENT_REFUSED` 在产生回答之前就结束该轮，`agent/error` 只是通知；这类轮次不重试。
-- `empty_after_retry` 只记录不续写。
+- `empty_after_retry` 仅在模型输出思考内容、未调用工具且不涉及隐私数据时续写；无思考的纯空回复只记录不续写。

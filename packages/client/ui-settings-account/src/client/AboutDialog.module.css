@@ -1,6 +1,8 @@
 /* The dialog clips both surfaces to one outer edge. Its close control stays available while the body scrolls. */
 .dialog[data-enter] { width: min(960px, 100%); max-height: 100%; padding: 0; gap: 0; }
 .content {
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
   display: grid;
   grid-template-columns: minmax(0, .83fr) minmax(0, 1.17fr);
   min-height: 0;
@@ -19,6 +21,7 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
@@ -58,7 +61,7 @@
 .statusDot { flex: none; width: 6px; height: 6px; margin-top: 6px; border-radius: 50%; corner-shape: round; background: currentColor; }
 .status[data-phase='available'] .statusDot, .status[data-phase='latest'] .statusDot { color: var(--dsw-alias-state-success-primary); box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent); }
 .status[data-phase='failed'] .statusDot, .status[data-phase='offline'] .statusDot { color: var(--dsw-alias-state-warn-primary); }
-.details { min-width: 0; padding: 26px 30px; }
+.details { min-width: 0; padding: 28px 32px; }
 
 .details h3 { margin: 0 0 6px; font-size: 14px; line-height: 1.4; font-weight: 500; }
 .foundationGroup { padding-inline-end: 24px; }
@@ -67,27 +70,14 @@
 .licenses { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .matrix {
   display: grid;
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
   margin-top: 18px;
   padding-top: 16px;
-  border-top: 1px solid var(--dsw-alias-border-l2);
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
 }
-.leadRow, .detailRow {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  min-width: 0;
-}
-.cell {
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--dsw-alias-settings-card-stroke);
-  border-radius: var(--dsw-radius-lg);
-  background: var(--dsw-alias-settings-card-fill);
-}
-.cell h3 { color: var(--dsw-alias-label-secondary); font-size: 13px; min-height: 2.8em; }
-.cell .commit { color: var(--dsw-alias-label-primary); }
-
+.cell { min-width: 0; }
+.cell:nth-child(n + 3) { padding-top: 14px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
 .metadata { display: grid; align-content: start; gap: 3px; font-size: 13px; line-height: 1.4; margin: 0; }
 .primaryMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 20px; }
 .metaRow { display: flex; align-items: baseline; }
@@ -119,32 +109,16 @@
   .details a:hover { color: var(--dsw-alias-link); }
   .update button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 }
-@media (max-width: 915px) {
-  .identity { padding: 24px; gap: 10px; }
-  .details { padding: 24px 20px; }
-  .cell { padding: 10px; }
-  .cell .primaryMeta { gap: 4px; }
-}
 @media (max-width: 740px) {
   .content { display: block; }
-  .identity, .details { padding: 16px 18px; }
-  .identity { gap: 6px; }
-  .brandRow { margin-bottom: 0; }
-  .logo svg { width: 28px; height: 28px; }
-  .identity .product { font-size: 23px; }
-  .identity .slogan { font-size: 13px; }
-  .build { padding-top: 4px; }
-  .version { font-size: 22px; }
-  .build .versionRow { display: flex; margin-bottom: 4px; }
-  .update { gap: 4px 8px; padding-top: 6px; }
-  .details .foundationGroup { padding: 0; }
-  .details .foundation { font-size: 16px; }
-  .licenses { margin-top: 4px; gap: 2px 12px; }
-  .details .matrix { margin-top: 10px; padding-top: 0; border: 0; gap: 8px; }
-  .leadRow, .detailRow { gap: 8px; }
-  .cell { padding: 8px; }
-  .cell h3 { font-size: 12px; min-height: auto; }
-  .cell .primaryMeta { display: flex; flex-wrap: wrap; gap: 2px 6px; }
-  .metadata { font-size: 12px; gap: 2px; }
-  .close { background: var(--dsw-alias-brand-panel-end); color: var(--dsw-mode-label-ink); }
+  .identity, .details { padding: 24px; }
+  .identity { gap: 10px; }
+  .brandRow { margin-bottom: 2px; }
+  .build { padding-top: 8px; }
+  .build .versionRow { display: flex; margin-bottom: 6px; }
+  .close { background: var(--dsw-alias-brand-panel-end); color: var(--dsw-alias-brand-panel-label); }
+}
+@media (max-width: 440px) {
+  .matrix { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .cell:nth-child(n + 2) { padding-top: 14px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
 }

@@ -13,9 +13,13 @@ export type DownloadRoute = 'system' | 'direct' | { readonly proxy: string }
  */
 export function downloadRoute(value: unknown): DownloadRoute {
   if (value === 'system' || value === 'direct') return value
-  if (typeof value === 'string' && /^((http|socks5):\/\/)(127\.0\.0\.1|localhost|\[::1\]):[1-9]\d{0,4}$/u.test(value)) {
-    const url = new URL(value)
-    return { proxy: url.protocol + '//' + url.hostname + ':' + (url.port || '80') }
+  if (typeof value === 'string') {
+    const match = /^((?:http|socks5):\/\/)(127\.0\.0\.1|localhost|\[::1\]):([1-9]\d{0,4})$/u.exec(value)
+    const port = match === null ? Number.NaN : Number(match[3])
+    if (match !== null && port >= 1 && port <= 65_535) {
+      const url = new URL(value)
+      return { proxy: url.protocol + '//' + url.hostname + ':' + (url.port || '80') }
+    }
   }
   throw new Error('desktop update: invalid local proxy')
 }
@@ -77,6 +81,7 @@ export class InstallerTransfer {
 
   /**
    * Stream the selected installer to the updater's private temporary file.
+   * A failed body read before completion resumes at the last written byte within the retry budget.
    * @param url - Original release URL before redirects.
    * @param destination - Unoccupied updater staging path.
    * @param options - Library cancellation, expected digest and progress events.
@@ -138,7 +143,12 @@ export class InstallerTransfer {
         })
         signal.throwIfAborted()
         if (response.status === 403 || response.status === 429) {
-          throw new Error(`desktop update: HTTP ${response.status}`)
+          const responseHeaders = Object.fromEntries(response.headers.entries())
+          await response.body?.cancel().catch((_error: unknown) => { /* Discard unread rate-limit response body. */ })
+          throw Object.assign(new Error(`desktop update: HTTP ${response.status}`), {
+            statusCode: response.status,
+            headers: responseHeaders,
+          })
         }
         if ([408, 500, 502, 503, 504].includes(response.status)) {
           throw new Interrupted(`desktop update: HTTP ${response.status}`)
@@ -156,7 +166,11 @@ export class InstallerTransfer {
         try {
           for (;;) {
             arm()
-            const { value, done } = await reader.read()
+            const { value, done } = await reader.read().catch((cause: unknown) => {
+              signal.throwIfAborted()
+              if (offset === file.size) throw cause
+              throw new Interrupted('desktop update: interrupted response body', { cause })
+            })
             clearTimeout(timer)
             signal.throwIfAborted()
             if (done) break

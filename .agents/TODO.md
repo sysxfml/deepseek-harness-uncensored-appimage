@@ -1,35 +1,41 @@
 # 下一版 TODO
 
+**2026.12.23.1 五个候选包（源码 `fa11b01c0a`）已收录 [24 个主题的网安防御摘编](requirements/2026-12-23-defense-library.md)，关于页第四格改回 PayloadsAllTheThings。** 后续主线 `1e41357c49`–`910e616621` 已补齐空会话改名与缓存并发加固、独立「破甲」策略面板与静默覆盖提示、网安只读参考库模型工具与 ASAR 解包、2027 年节假日时段表、首次导引共享 `inert`、更新检查路线与 Linux 安装前 SHA-512 复验、余额稀疏窗口基线/精确十进制/滑块防锁死、费用范围摘要节流与 `origin === 'side'` 旁问归账、拒答重试与模型来源正则加固、底栏宽度/窄屏空行修复与记忆/配置页签实时模式排序、代理防漏、写作模式排除 CUA、MCP 运行期撤回及四平台许可真实登记，需基于最新主线重打五平台候选包验收。全量上游文档、攻击载荷与外部脚本仍不纳入。下文 `2026.12.23.0` 的实包结果只适用于旧版。
+
 [纯缺口清单](requirements/2026-12-22-next-release-open-items.md) · [下一版缺口与验收清单](requirements/2026-12-22-next-release-gaps.md) · [开发交接](HANDOFF.md) · [项目资料索引](requirements/README.md) · [历史发行说明](../发布稿/README.md)
 
-正式版基线为 [v2026.12.19.0](../发布稿/Release-2026.12.19.0.md)，见[发布验收](requirements/2026-12-19-release-acceptance.md)。本页保留原计划的 01–12 编号。勾选的开发项仍需随最终安装包验收。
+正式版基线为 [v2026.12.19.0](../发布稿/Release-2026.12.19.0.md)，见[发布验收](requirements/2026-12-19-release-acceptance.md)。本页保留原计划的 01–12 编号，后续新增项从 13 起编号。勾选的开发项仍需随最终安装包验收。
 
 ## 下一版
 
-截至 2026-12-22，11 的开发、12 的底栏与样式调整、10 的关于页和 05 的更新窗口验收已完成。**03 原需求未交付，02、06、07 待跟进。** 下一版尚未打包发布。
+当前主线开发头位于 `910e616621` 及其文档同步提交（已推送至 `origin/main`），领先于本地已打出的 `2026.12.23.1` 候选包（`fa11b01c0a`）。[五包内容实测](requirements/2026-12-23-defense-library.md#成品回读) · [逐项进度](requirements/2026-12-22-next-release-gaps.md) · [未完成项](requirements/2026-12-22-next-release-open-items.md)。
 
-### 本轮未完成
+### 未交付或仅部分实现
 
-- [ ] **11 费用验收** 补候选包升级、真实读屏软件、低干扰环境的首屏与导出计时，以及更多实账场景。[实测与限制](requirements/2026-12-22-costs.md)
-- [ ] **03 网安资料** PayloadsAllTheThings 随包资料、检索和预设引导未接入，收录 0 篇。单独交付的「修复验收」页只提供防御性说明。[来源与范围](requirements/2026-12-22-security-review-guide.md)
+- [ ] **03 仅部分接入** 24 个防御主题已收录于网安资料库，主线 `813426de38` 已补齐网安模式模型侧只读检索与读取工具（`security_ref_search`、`security_ref_read`）。全量上游文档、攻击载荷与外部脚本仍不纳入；`2026.12.23.1` 候选包尚未包含模型工具，旧包 `2026.12.23.0` 仍为 0 篇。[逐项缺口](requirements/2026-12-22-next-release-open-items.md#03-和-10-关于页与网安资料)
+- [ ] **07 第三方路由（待实测）** 主线 `6747bb9440` 已补齐非推理/第三方模型末臂 `rescueFinalArmEffort` 思考档位能力校验（防止触发 `LlmError`）以及 [#65](https://github.com/Water-Run/deepseek-harness-uncensored/issues/65) 无主语拒答句式覆盖；尚缺报告所用第三方 CLI 与真实服务商复现对照，暂不标为已确认修复。[未实现范围](requirements/2026-12-22-next-release-open-items.md#其他未接入或未实现的范围)
 
-### 还未排入的开发与跟进
+### 发布前处理
 
-- [ ] **02 上游跟进** 复核 DSH 内核、REA、dsh-purge 的正式版本和社区反馈。记录适配取舍。[内核流程](../kernel/README.md) · [Community 流程](requirements/dsh-purge-release-review.md)
-- [ ] **06 独立「破甲」面板** 待确认入口、配置项、默认值和展示方式。
-- [ ] **07 第三方路由问题 [#65](https://github.com/Water-Run/deepseek-harness-uncensored/issues/65)** 尚未复验 `commandcode` 案例，未完成效果调整和跨服务商对照。
-
-### 发布与验证待办
-
-- [ ] **04 和 05 发布验收** 用最终大包复验 [#66](https://github.com/Water-Run/deepseek-harness-uncensored/issues/66)，核对实际代理、旧客户端在线升级、安装、重启和资料保留。[更新验收](requirements/2026-12-22-next-release-gaps.md#04-和-05-更新验收)
-- [ ] **01、08、09 和首次导引** 复查真实模型对照、来源提示开关、余额五档历史、登录分流和版本号。网安首次确认及无界面导出也要随新包复验。[逐项缺口](requirements/2026-12-22-next-release-gaps.md#本轮七项)
-- [ ] **仓库检查** 处理 JSDoc、配置依赖和文档链接三项失败，核销 GUI、SDK 与工作流遗留。[复跑记录](requirements/2026-12-22-next-release-gaps.md#仓库检查与历史遗留)
-- [ ] **发版前** 确定版本，更新[发行稿](../发布稿/Release-下一版.md)，同一提交构建五个包，执行实装、升级、重启、导出和资料保留检查。[平台验收表](requirements/2026-12-22-next-release-gaps.md#发版前与发布后)
-- [ ] **发布与发布后** 核对 12 个附件、四份索引、公开下载和 Latest，从旧客户端实测在线升级，留存回执并清理产物。[发布步骤](HANDOFF.md#下一正式版)
+- [ ] **Linux arm64** 已定位根因：arm64 Docker 默认 seccomp 禁用 unprivileged `CLONE_NEWUSER`，使 `after-install.tpl` 将 `chrome-sandbox` 设为 SUID，Chromium 回退至 SUID 沙箱时按空格截断安装目录 `/opt/DeepSeek Harness Uncensored` 导致 `execvp: /opt/DeepSeek` 退出 127（x64 验收使用支持 userns 的 Podman 未触发）。待在支持 userns 的 Linux arm64 环境保留沙箱实测窗口，或在真实 Linux 主机完成跨版本安装目录迁移验收后再做路径改动。
+- [ ] **平台验收** 从最新主线统一提交重打五平台安装包；补齐 macOS 和 Linux 的图片与真实模型任务，并随新 Windows 实包复验 `1e41357c49` 修复的空会话改名后首次冷列表标题显示。按[五包验收表](requirements/2026-12-22-next-release-gaps.md#发版前与发布后)分别留存回执。
+- [ ] **01、07** 补模型对照及 [#65](https://github.com/Water-Run/deepseek-harness-uncensored/issues/65) 的第三方 CLI 真实服务商证据。
+- [ ] **11 费用** 补实账、读屏和真实资料迁移验证。首屏、回环传输和导出已有[复测数据](requirements/2026-12-22-costs.md#三次独立复测)。
+- [ ] **发行** 发布前复核上游和安装包，正式发布后验证 Latest、公开摘要及五条旧客户端升级路径。
 
 ### 已完成的开发范围
 
-- [x] **12 和 10** 底栏按可用宽度稳定分列，关于页保留核心布局并可切换概览、完整提交与许可。[实测记录](requirements/2026-12-22-footer-about.md)
+- [x] **会话改名落盘修复** `1e41357c49` 在 `session-projection-cache` 将 `session/title` 纳入强制落盘检查点，并在 `session-controller` 的 `rename()` 刷盘后再写投影缓存，修复空会话改名冷重启后首次列表缺标题的问题（待随新 Windows 实包复验）。
+- [x] **06 独立破甲面板** `77ccddd0a2` 将 `uncensored-armor` 与 `refusal-retry` 热更新字段标为 `.volatile()` 并退出自动插件配置页，通用设置「破甲」弹窗支持直接编辑提示词内核、注入位置、增强项、能力协议、会话日志排除、自定义后置提示词与拒答重试阶梯/上限/思考档位，写入 `cordis.patch.yml` 并支持一键恢复默认（100% 单测覆盖与 Chromium E2E 通过）。
+- [x] **03 模型侧防御参考库工具** `813426de38` 将经审校的 24 主题防御参考库镜像至 `skill-playbooks`，仅在网安模式挂载只读工具 `security_ref_search` 与 `security_ref_read`，并在网安预设引导词增加单行提示（100% 单测覆盖与 SHA-256 一致性校验通过）。
+- [x] **07 拒答重试加固与运行时许可补全** `6747bb9440`、`e05e3c426f`、`8f6632c6a6` 在末臂下调思考档位前查询 `ctx.llm.resolveModelInfo()`、修复取消竞态与清面救援保留 `runtime-context`、解耦非推理模型清面救援、防止恢复覆盖并发模型切换并补齐 `#65` 无主语拒答句式；同步补全四平台 `koffi`/`pi`/`cua-macos`/`libreoffice-kit`/`sharp`/`sherpa-onnx` 许可文本并消除 Windows 假绿。
+- [x] **深度源码审计三批收口** `e05e3c426f`、`8f6632c6a6`、`b4c2100dd7` 补录 2027 年国务院节假日（国办发明电〔2026〕10号）、解包 `skill-playbooks/assets` 修复 Win/macOS ASAR 脚本 `ENOENT`、统一 `acquireOverlayInert` 消除首次导引 `#root.inert` 锁死、修复 `sortSpecialModes()` 拖回默认顺序失效与剩余消费者排序、为网安代理补 `NODE_USE_ENV_PROXY=1`、写作模式排除 CUA、加固 `target-protection/mcp` 运行期撤回与 `session-projection-cache` 并发/关机排空、修复 `spend-limit` 事务与并行搜索归账、`CostOverview` 单会话未定价计数、更新器端口/HTTP-date/版本校验、macOS 签名构建强制校验 CUA Helper、原生兜底关于页补 Kuna 与 PayloadsAllTheThings 并清理六语壳层上游品牌，以及补齐 `smoke-headless-export` / `sync-armor-core.mjs --check` / `verify-dshu-product-rows` 门禁。
+- [x] **TODO 高优先级缺口五组收口** `e4efa4651e`–`910e616621` 依次完成：① 更新检查 `metadata()` 接入所选代理/直连路线、更新窗检查/错误态开放路线切换与端口校验、下载 HTTP 403/429 记入限流冷却、Linux `DebUpdater`/`RpmUpdater` 安装前 SHA-512 与文件身份复验；② 余额稀疏窗口保留左边界基线点、精确 `BigInt` 十进制比较、侧栏窗口样本计数 `windowSampleCount` 与清理后滑块防锁死；③ 费用报表范围摘要节流与无关会话隔离、后端与前端统一 `origin === 'side'` 旁问归账、修复空白旁问拉取父账单、`CostOverview` 补未定价 `≥ ` 前缀与 `CostPlot` 空起点阶梯填充；④ 破甲面板感知 `language=none`/`postPromptOrder<=0`/高优先级 `rescueEffort` 与部分保存反馈、拒答重试补强英文句式与短 `arms` 末臂判定、模型来源识别扩展 Bedrock 前缀与常见家族；⑤ 底栏去除 `760px` 封顶与窄屏 `22px` 空首行、额外 dock 插件全宽兜底、`control-row-layout` 补 `ResizeObserver` 防护、`StatPopover` 补截断提示，以及记忆页 `describe().modes` 和模式配置页签对齐实时 `modeOrder`。
+
+- [x] **02** 复核 DSH 与 REA，逐包核查 Community 1.8.21、1.8.22 后保留 1.8.20。[差异记录](requirements/2026-12-22-community-release.md#后续两版复核)
+- [x] **回归** 修复 487 MiB 安装包断流后无法恢复的问题，核对四条线路、取消、续传及摘要。修正热更新配置隔离、命名空间释放、组件样式与系统消息显示。
+- [x] **13 模式排序** [主线提交](https://github.com/Water-Run/deepseek-harness-uncensored/commit/c6537c6cb1bc801fa3875acef607a251e5e6cd2b)支持拖动和键盘调整网安、逆向、写作，顺序持久保存并同步新建与已有会话菜单、设置卡片和模式配置页签。缺省固定，其余预设位置不变。[排序规则](../packages/preset/agent-preset-registry/src/mode-order.ts)
+- [x] **12 和 10 布局** 底栏按可用宽度稳定分列。关于页静态分栏显示版本、提交、更新入口、组件和许可。[验收范围](requirements/2026-12-22-footer-about.md)
 - [x] **前序修复** `172eede11a` 修复无界面导出，网安首次确认与目标保护解耦。首次导引显示版本号，未登录且无可用模型时进入登录。[导出、确认与导引](requirements/2026-12-22-headless-and-security-entry.md)
 - [x] **09** `2651a5f61a` 余额侧栏支持半天、一天、一周、半个月、一个月。[浏览器回归](../apps/web/tests/balance-history-layout.e2e.ts)
 - [x] **04 和 05** 静态更新索引优先、跨重启限流等待、独立窗口八语言切换、暂停换线和续传。Windows 10、macOS、Linux 三平台 48 组窗口验收通过。[实测记录](requirements/2026-12-22-update-center.md)
@@ -66,8 +72,7 @@
 
 ## 后续验证
 
-- [ ] 核对上游 GitHub 审批和 Issue 策略测试在本仓的适用范围。15 项失败涉及缺失的 `issue-policy.yml`、`issue-lifecycle.yml` 及旧发布机器人接口。调整前先核实工作流触发条件和权限。
-- [ ] 跟进 5 项在上版和本版均失败的 SDK 快照。
+本轮已按本仓工作流逐项核对历史 15 项失败，Linux 上的 5 个 SDK 场景和 3 个关联场景已通过。测试范围见[候选版记录](requirements/2026-12-23-candidate-acceptance.md#源码与仓库检查)。
 
 ## 2026.12.15.4 已交付
 
@@ -81,7 +86,7 @@
 ## 发布后跟进
 
 - 跟进 macOS 与 Linux 旧客户端通过公开通道升级到当前正式版，核对用户资料保留。回复 `#29` 的 Seep 下半交付，跟进 `#48`、`#50` 的验证结果。
-- 评估 Windows 自定义长安装路径下 Git 的目录长度限制。默认安装路径已通过实际快照和文件差异检查。其他暂缓项见[下一版台账第六节](requirements/2026-12-13-next-release-todo.md#六范围外本版不承诺)与[上版台账第十三节](requirements/2026-12-08-next-release-todo.md#十三范围外本版不做防止被当成已交付)。
+- Windows 自定义安装路径与 Git 长路径已分别测试，见[实测范围](requirements/2026-12-23-candidate-acceptance.md#产品核查)。其他暂缓项见[下一版台账第六节](requirements/2026-12-13-next-release-todo.md#六范围外本版不承诺)与[上版台账第十三节](requirements/2026-12-08-next-release-todo.md#十三范围外本版不做防止被当成已交付)。
 
 ## 长期项
 
@@ -95,11 +100,12 @@
 - [ ] **构建产物清理**（17.09）。WSL 专用缓存已归档清理，VHDX 缩小约 153.3 GiB。历史重复安装器与失败解包目录的保留路径、审批回执见[清理与工作约束](HANDOFF.md#清理与工作约束)。当前工作区待核对的文件见[2026.12.12.2 台账第十二节](requirements/2026-12-08-next-release-todo.md#十二发版)。[设备与回收](requirements/2026-11-18-linux-test-host.md)
 - [ ] **稳定性与完整需求总验收**（00.08、05.08、05.10、17.01、17.03–17.08）：完整 Web、桌面单元与 Windows 数据保全已验收；Frida 关闭修复、SSH 清理与审计已交付；工作区文件密集变更的 Host 与预览客户端合并已随包实装；PostgreSQL 16.15／MySQL 8.0.46 共 14 项真实引擎场景通过，含数据独立回读与存储重开。剩余原生/关机、任意已有进程、远程设备与商业引擎等场景。[稳定性](requirements/2026-11-06-stability.md) · [真实数据库](requirements/2026-11-17-native-database-engines.md) · [SSH 关闭](requirements/2026-11-17-ssh-shutdown.md)
 - [ ] **更新下载与发布路径**（15.06）：日期版原生比较、限流反馈、直接安装、更新渠道与重定向修复、差分索引校验、发布者配置、缓存签名与 SHA-512 复验、失败重试与清单重定向取消均已验收；换目录失败保留旧安装。新包与 DSHU 发布证书的在线升级待验收。[记录](requirements/2026-11-16-release-check.md)
-- [ ] **依赖许可证审计**（16.07）：Windows 实包含 920 个 npm 包与 23 份补充声明，931 个声明文件摘要一致；已补入 Frida 及其内嵌组件、Fontkit 解码器与 Unicode 数据、dfa 内嵌解析器与代理认证原始实现的许可，按实包复算为 35 份声明，仍有 6 项待核查。新包分发、剩余署名及对应源码范围待验收。[明细](requirements/2026-11-03-dependency-notices.md)
+- [ ] **依赖许可证审计**（16.07）：Windows 实包含 920 个 npm 包与 23 份补充声明，931 个声明文件摘要一致；此前已补入 Frida 及其内嵌组件、Fontkit 解码器与 Unicode 数据、dfa 内嵌解析器与代理认证原始实现的许可；主线 `6747bb9440` 与 `8f6632c6a6` 继续补齐 `koffi@3.1.1/3.3.8`、`@earendil-works/pi-*@1.8.0`、`@deepseek-ai/dsh-cua-macos`（跨版本匹配）、`@deepseek-ai/libreoffice-kit-*@0.2.4` 以及全部五平台目标的 `sharp-libvips`/`sharp-win32-x64`（11 份）与 `sherpa-onnx`（7 份）子库声明，并将 Windows `sharp-win32-x64@0.35.5` 与 `sherpa-onnx-win-x64@1.13.8` 如实纳入 `UPSTREAM_GAPS` 消除假绿；四平台剩余待核项均为真实上游二进制缺口（win-x64 7 项、mac-arm64 7 项、linux-x64 7 项、linux-arm64 7 项），待新包复算。新包分发、剩余上游缺口与对应源码范围待验收。[明细](requirements/2026-11-03-dependency-notices.md)
 - [ ] **保护审计与各功能联动**（05.06、09.09–09.11、10.05）：默认关闭，普通调试入口不隐式受保护。SSH 匹配 UUID 与原生 PostgreSQL/MySQL 资源关联已交付，双平台回归、Session 重放与实包检查通过。剩余独立 Worker 部署、数据库物理身份、入站、其他协议与最终装配。[文件回执](requirements/2026-11-17-ssh-resource-receipts.md) · [数据库关联](requirements/2026-11-17-database-resource-bindings.md)
 
-### 后续版本（3 项）
+### 后续版本（2 项）
 
 - [ ] **全新独立安装器**；当前继续维护现有 DSHU NSIS 安装器。[计划](requirements/desktop-installer-plan.md)
-- [ ] **PTC Python 运行时**（[交接记录](HANDOFF.md#202612154-正式版)列为仍未交付）。
-- [ ] **个性化推荐**（[交接记录](HANDOFF.md#202612154-正式版)列为仍未交付）。
+- [ ] **PTC Python 运行时**（[交接记录](HANDOFF.md#202612154-正式版)列为仍未交付；`packages/experimental/ptc-runtime-python` 仅限 Unix 且与 `workflow-ptc` 不兼容）。
+
+（注：历史遗留项「个性化推荐」能力已随上游升格并默认接入 `packages/bundle/web-app` 的 `action-cards` / `creation-recommendations` / `plugin-recommendations`，原实验包 `packages/experimental/personalized-recommendations` 已列为 `RETIRED_BUNDLES`。）

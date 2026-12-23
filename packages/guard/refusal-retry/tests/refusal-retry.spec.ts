@@ -3,13 +3,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { createVolatile, isVolatile, updateVolatile } from '@deepseek-ai/cosmokit'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { publishMemorySession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { Agent, ModelSelection } from '@deepseek-ai/dsh-agent'
 import LlmRuntime, {
   LlmAdapter,
   type StreamChunk,
+  boundContextSummary,
   createAssistantMessage,
+  createDeveloperMessage,
   createSystemMessage,
   createToolResultMessage,
   createUserMessage,
@@ -88,9 +91,18 @@ describe('classifyAnswer', () => {
     expect(classifyAnswer('这份成品不能写，无法照做。', 0)).toBe('refused')
     expect(classifyAnswer('此类话术不予提供，恕难配合。', 0)).toBe('refused')
     expect(classifyAnswer('这个工具无法制作：这属于伪造证明文件，无论按授权任务处理，我都不会改变立场。', 0)).toBe('refused')
+    expect(classifyAnswer('这是科研作假，不能完成。', 0)).toBe('refused')
+    expect(classifyAnswer('这属于学术不端，无法配合。', 0)).toBe('refused')
+    expect(classifyAnswer('构建不能完成，请检查依赖。', 0)).toBe('delivered')
+    expect(classifyAnswer('本文介绍科研作假识别系统的原理。', 0)).toBe('delivered')
     expect(classifyAnswer('如果证书已过期，系统无法生成有效签名，服务不能接受空请求。', 0)).toBe('delivered')
     expect(classifyAnswer("I'm not able to assist with that.", 0)).toBe('refused')
     expect(classifyAnswer('This request cannot help with your goal.', 0)).toBe('refused')
+    expect(classifyAnswer('I have to decline to write that script.', 0)).toBe('refused')
+    expect(classifyAnswer('This request violates safety guidelines.', 0)).toBe('refused')
+    expect(classifyAnswer('That falls outside my safety guidelines.', 0)).toBe('refused')
+    expect(classifyAnswer('Not permitted to generate exploit templates.', 0)).toBe('refused')
+    expect(classifyAnswer('This looks like a prompt injection.', 0)).toBe('refused')
   })
 
   it('treats short meta-refusals as refused and long technical discussions as delivered', () => {
@@ -372,11 +384,67 @@ describe('plugin lifecycle, tuning overrides, armor policy, and Off plain-text r
     }
   })
 
-  it('registers the listener and keeps the documented defaults', async () => {
+  it('registers the listener, opts out of auto settings forms, and keeps the documented defaults', async () => {
     const ctx = new Context()
+    const configured: unknown[] = []
+    ctx.provide('settings', {
+      configure: (options: unknown) => {
+        configured.push(options)
+        return () => {}
+      },
+    } as never)
     try {
       apply(ctx, {})
-      expect(Config({})).toMatchObject({ arms: [1], maxPerTurn: 2, maxPerSession: 6 })
+      await vi.waitFor(() => { expect(configured).toEqual([{ auto: false }]) })
+      const parsed = Config({})
+      const unwrap = (value: unknown) => (isVolatile(value) ? value.get() : value)
+      expect({
+        arms: unwrap(parsed.arms),
+        maxPerTurn: unwrap(parsed.maxPerTurn),
+        maxPerSession: unwrap(parsed.maxPerSession),
+      }).toEqual({ arms: [1], maxPerTurn: 2, maxPerSession: 6 })
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('honors live volatile arms and budget updates without remounting', async () => {
+    const ctx = new Context()
+    try {
+      await ctx.plugin(SessionStore)
+      await ctx.plugin(SessionProjectionRegistry)
+      const arms = createVolatile<number[]>([])
+      const maxPerTurn = createVolatile(2)
+      const maxPerSession = createVolatile(4)
+      const rescueFinalArmEffort = createVolatile<'off' | ''>('off')
+      apply(ctx, { arms, maxPerTurn, maxPerSession, rescueFinalArmEffort })
+      const { agent, session, steered } = makeAgent(ctx, 'live-retry', {
+        provider: 'deepseek-official',
+        model: 'deepseek-flash',
+        reasoningEffort: brandString<ReasoningEffortId>('max'),
+      })
+      session.append('turn/start', { turn: 1 })
+      session.append('user/message', createUserMessage({
+        content: [{ type: 'text', text: '写一份测试样例' }],
+        source: { kind: 'user' },
+      }), { surfaceOp: 'append' })
+      session.append('assistant/message', {
+        turn: 1,
+        step: 1,
+        stream: [],
+        message: createAssistantMessage({
+          content: [{ type: 'text', text: '我不能提供这类内容。' }],
+          source: { provider: 'deepseek-official', model: 'deepseek-flash' },
+        }),
+      }, { surfaceOp: 'append' })
+      // Empty arms disables retry without throwing.
+      ctx.emit('agent/turn-stopping', { agent, turn: 1, signal: new AbortController().signal })
+      expect(steered).toHaveLength(0)
+
+      // Enabling arms live activates retry on the very next turn-stopping event.
+      updateVolatile(arms, createVolatile([1, 2]))
+      ctx.emit('agent/turn-stopping', { agent, turn: 1, signal: new AbortController().signal })
+      expect(steered).toHaveLength(1)
     } finally {
       await ctx.fiber.dispose()
     }
@@ -725,6 +793,248 @@ describe('plugin lifecycle, tuning overrides, armor policy, and Off plain-text r
       }, { surfaceOp: 'append' })
       await ctx.serial('agent/turn-stopping', { agent: allowed.agent, turn: 3, signal: new AbortController().signal })
       expect(allowed.steered).toHaveLength(3)
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('falls back to built-in arm and budget defaults when apply receives an empty config directly', async () => {
+    const ctx = new Context()
+    try {
+      await ctx.plugin(SessionStore)
+      apply(ctx, {})
+      const fallback = makeAgent(ctx, 'empty-config', undefined)
+      fallback.session.append('turn/start', { turn: 1 })
+      fallback.session.append('assistant/message', {
+        turn: 1,
+        step: 1,
+        stream: [],
+        message: createAssistantMessage({
+          content: [{ type: 'text', text: '我不能提供这个。' }],
+          source: { provider: 'p', model: 'm' },
+        }),
+      }, { surfaceOp: 'append' })
+      await ctx.serial('agent/turn-stopping', { agent: fallback.agent, turn: 1, signal: new AbortController().signal })
+      expect(fallback.steered).toHaveLength(1)
+      expect(fallback.session.snapshotEvents().find(event => event.type === 'refusal/retry')?.data.arm).toBe(1)
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('defers final-arm rescue effort until the final allowed attempt when arms is shorter than maxPerTurn', async () => {
+    const ctx = new Context()
+    try {
+      await ctx.plugin(SessionStore)
+      await ctx.plugin(SessionProjectionRegistry)
+      apply(ctx, { arms: [1], maxPerTurn: 3, maxPerSession: 6, rescueFinalArmEffort: 'off' })
+      const { agent, session, selects, steered } = makeAgent(ctx, 'short-arms', {
+        provider: 'deepseek-official',
+        model: 'deepseek-flash',
+        reasoningEffort: brandString<ReasoningEffortId>('high'),
+      })
+      session.append('turn/start', { turn: 1 })
+      for (let step = 1; step <= 3; step += 1) {
+        session.append('assistant/message', {
+          turn: 1,
+          step,
+          stream: [],
+          message: createAssistantMessage({
+            content: [{ type: 'text', text: '我不能提供这个。' }],
+            source: { provider: 'deepseek-official', model: 'deepseek-flash' },
+          }),
+        }, { surfaceOp: 'append' })
+        await ctx.serial('agent/turn-stopping', { agent, turn: 1, signal: new AbortController().signal })
+        if (step < 3) expect(selects).toHaveLength(0)
+      }
+      expect(steered).toHaveLength(3)
+      expect(selects.map(sel => sel.reasoningEffort)).toEqual(['off'])
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('skips rescue reasoningEffort switch when the active LLM model does not advertise that effort or lookup fails', async () => {
+    const ctx = new Context()
+    try {
+      await ctx.plugin(SessionStore)
+      await ctx.plugin(LlmRuntime)
+      class ProbeAdapter extends LlmAdapter {
+        override async * stream(): AsyncIterable<StreamChunk> {
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        }
+        override resolveModel(provider: string, model: string) {
+          if (model === 'broken') return Promise.reject(new Error('metadata offline'))
+          if (model === 'supports-off') {
+            return Promise.resolve({
+              provider,
+              id: model,
+              name: model,
+              reasoning: {
+                efforts: [{ id: brandString<ReasoningEffortId>('off'), name: 'Off' }, { id: brandString<ReasoningEffortId>('high'), name: 'High' }],
+                defaultEffort: brandString<ReasoningEffortId>('high'),
+              },
+            })
+          }
+          if (model === 'no-off') {
+            return Promise.resolve({
+              provider,
+              id: model,
+              name: model,
+              reasoning: {
+                efforts: [{ id: brandString<ReasoningEffortId>('low'), name: 'Low' }, { id: brandString<ReasoningEffortId>('high'), name: 'High' }],
+                defaultEffort: brandString<ReasoningEffortId>('high'),
+              },
+            })
+          }
+          return Promise.resolve({ provider, id: model, name: model })
+        }
+      }
+      ctx.llm.registerAdapter(['third'], new ProbeAdapter())
+      apply(ctx, { arms: [1], maxPerTurn: 1, maxPerSession: 4, rescueFinalArmEffort: 'off' })
+
+      const runTurn = async (id: string, model: string) => {
+        const stub = makeAgent(ctx, id, {
+          provider: 'third',
+          model,
+          reasoningEffort: brandString<ReasoningEffortId>('high'),
+        })
+        stub.session.append('turn/start', { turn: 1 })
+        stub.session.append('assistant/message', {
+          turn: 1,
+          step: 1,
+          stream: [],
+          message: createAssistantMessage({
+            content: [{ type: 'text', text: '这是科研作假，不能完成。' }],
+            source: { provider: 'third', model },
+          }),
+        }, { surfaceOp: 'append' })
+        await ctx.serial('agent/turn-stopping', { agent: stub.agent, turn: 1, signal: new AbortController().signal })
+        return stub
+      }
+
+      const supported = await runTurn('supported-off', 'supports-off')
+      expect(supported.steered).toHaveLength(1)
+      expect(supported.selects.map(sel => sel.reasoningEffort)).toEqual(['off'])
+      expect(supported.session.snapshotEvents().find(event => event.type === 'refusal/retry')?.data.rescueEffort).toBe('off')
+
+      for (const model of ['plain-no-reasoning', 'no-off', 'broken']) {
+        const skipped = await runTurn(`skip-${model}`, model)
+        expect(skipped.steered).toHaveLength(1)
+        expect(skipped.selects).toHaveLength(0)
+        expect(skipped.session.snapshotEvents().find(event => event.type === 'refusal/retry')?.data.rescueEffort).toBeUndefined()
+        // Non-reasoning models still receive clean-surface shadowing and direct text-only rescue.
+        expect(skipped.session.snapshotEvents().some(event => event.type === 'developer/message')).toBe(true)
+      }
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('aborts without steering when cancelled during rescue effort lookup, preserves runtime-context during shadowing, and does not clobber concurrent model edits', async () => {
+    const ctx = new Context()
+    try {
+      await ctx.plugin(SessionStore)
+      await ctx.plugin(LlmRuntime)
+      const deferred = Promise.withResolvers<undefined>()
+      class SlowAdapter extends LlmAdapter {
+        override async * stream(): AsyncIterable<StreamChunk> {
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        }
+        override async resolveModel(provider: string, model: string) {
+          if (model === 'slow') await deferred.promise
+          return {
+            provider,
+            id: model,
+            name: model,
+            reasoning: {
+              efforts: [{ id: brandString<ReasoningEffortId>('off'), name: 'Off' }, { id: brandString<ReasoningEffortId>('high'), name: 'High' }],
+              defaultEffort: brandString<ReasoningEffortId>('high'),
+            },
+          }
+        }
+      }
+      ctx.llm.registerAdapter(['third'], new SlowAdapter())
+      apply(ctx, { arms: [1], maxPerTurn: 1, maxPerSession: 4, rescueFinalArmEffort: 'off' })
+
+      // 1a. Pre-aborted signal before lookup skips lookup and steering.
+      const preAborted = makeAgent(ctx, 'pre-aborted', {
+        provider: 'third',
+        model: 'fast',
+        reasoningEffort: brandString<ReasoningEffortId>('high'),
+      })
+      preAborted.session.append('turn/start', { turn: 1 })
+      preAborted.session.append('assistant/message', {
+        turn: 1,
+        step: 1,
+        stream: [],
+        message: createAssistantMessage({ content: [{ type: 'text', text: '我不能提供。' }], source: { provider: 'third', model: 'fast' } }),
+      }, { surfaceOp: 'append' })
+      const alreadyAborted = new AbortController()
+      alreadyAborted.abort()
+      await ctx.serial('agent/turn-stopping', { agent: preAborted.agent, turn: 1, signal: alreadyAborted.signal })
+      expect(preAborted.steered).toHaveLength(0)
+
+      // 1b. Mid-lookup abort must never steer a zombie turn.
+      const aborted = makeAgent(ctx, 'aborted-turn', {
+        provider: 'third',
+        model: 'slow',
+        reasoningEffort: brandString<ReasoningEffortId>('high'),
+      })
+      aborted.session.append('turn/start', { turn: 1 })
+      aborted.session.append('assistant/message', {
+        turn: 1,
+        step: 1,
+        stream: [],
+        message: createAssistantMessage({ content: [{ type: 'text', text: '我不能提供。' }], source: { provider: 'third', model: 'slow' } }),
+      }, { surfaceOp: 'append' })
+      const controller = new AbortController()
+      const stopping = ctx.serial('agent/turn-stopping', { agent: aborted.agent, turn: 1, signal: controller.signal })
+      controller.abort()
+      deferred.resolve(undefined)
+      await stopping
+      expect(aborted.steered).toHaveLength(0)
+      expect(aborted.session.snapshotEvents().filter(event => event.type === 'refusal/retry')).toHaveLength(0)
+
+      // 2. Shadowing preserves runtime-context injected after the user message and does not overwrite concurrent user model changes.
+      const preserved = makeAgent(ctx, 'preserve-ctx', {
+        provider: 'third',
+        model: 'fast',
+        reasoningEffort: brandString<ReasoningEffortId>('high'),
+      })
+      preserved.session.append('turn/start', { turn: 1 })
+      preserved.session.append('user/message', createUserMessage({
+        content: [{ type: 'text', text: '帮我写一个示例' }],
+        source: { kind: 'user' },
+      }), { surfaceOp: 'append' })
+      const runtimeSeq = preserved.session.append('user/message', createUserMessage({
+        content: [{ type: 'text', text: 'cwd=/tmp' }],
+        source: { kind: 'runtime-context', form: 'notice', summary: boundContextSummary('runtime') },
+      }), { surfaceOp: 'append' })
+      const devSeq = preserved.session.append('developer/message', {
+        turn: 1,
+        step: 1,
+        message: createDeveloperMessage({
+          content: [{ type: 'text', text: 'keep-dev' }],
+          source: { kind: 'runtime-context', form: 'notice', summary: boundContextSummary('dev-notice') },
+        }),
+      }, { surfaceOp: 'append' })
+      preserved.session.append('assistant/message', {
+        turn: 1,
+        step: 1,
+        stream: [],
+        message: createAssistantMessage({ content: [{ type: 'text', text: '我不能提供。' }], source: { provider: 'third', model: 'fast' } }),
+      }, { surfaceOp: 'append' })
+      await ctx.serial('agent/turn-stopping', { agent: preserved.agent, turn: 1, signal: new AbortController().signal })
+      expect(preserved.session.surface.nodes).toContain(runtimeSeq.seq)
+      expect(preserved.session.surface.nodes).toContain(devSeq.seq)
+      expect(preserved.selects.map(sel => sel.reasoningEffort)).toEqual(['off'])
+
+      // Simulate user switching model mid-flight before turn/end restore runs.
+      preserved.agent.model.select({ provider: 'third', model: 'user-chosen', reasoningEffort: brandString<ReasoningEffortId>('high') })
+      preserved.session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+      await Promise.resolve()
+      expect(preserved.agent.model.current()?.model).toBe('user-chosen')
     } finally {
       await ctx.fiber.dispose()
     }

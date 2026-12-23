@@ -113,6 +113,8 @@ Windows 签名打包按 PE 文件内容扫描第一方运行时和应用生产�
 
 Desktop 携带独立的 Python、Node.js 和 pnpm 分发包，以及供内置 REA 使用、位于 `dependencies/kuna` 的 Kuna 反编译器；该工具不返回 Kuna 路径。Python 包含 numpy、pandas、python-docx、python-pptx、openpyxl、Pillow、lxml、XlsxWriter 及其完整依赖。`load_workspace_dependencies` 工具首次使用时，将该产物离线安装到 `$DSH_HOME/dsh-runtimes/dsh-primary-runtime`（通常为 `~/.dsh/dsh-runtimes/dsh-primary-runtime`），并返回解释器、pnpm 脚本和库目录的绝对路径，以及记录内置分发包名称与版本的 `pythonDistributions`。版本报告不包含用户自行安装的包。Office 任务默认使用这些库，用户或工作区指令指定其他环境时遵循其要求。pnpm 脚本通过返回的 Node 可执行文件运行。返回的 Node 库目录为随包交付的库预留，不是 pnpm 的全局安装目录。
 
+[网安资料库](../../packages/client/ui-agent-preset/README.zh.md)将防御短摘随客户端模块分发。打包验证从无界面导出目录读取实际模块，核对上游版本、版权声明、逐篇原文与中英文修复及验收说明。
+
 Desktop 从 ASAR 内技能包的 assets 读取 [Office 技能](../../packages/skill/skill-office/README.zh.md)，其 Python 创作使用上述内置库。Office 资源缺失或无效、Office profile 行无法加载时，都不会阻止 Host 启动。
 
 该产物随 Desktop 版本发布。`runtime.json` 记录 Desktop 版本、目标平台、顶层解释器、包管理器和 Kuna 的版本及 Python 分发包版本表，以及所选目标的锁定产物输入与组装格式的摘要。分发包名称按 PEP 503 归一化；名称归一化后重复时，清单会被拒绝。旧 `components` 清单通过归一化继续可读，并保留其原有库版本一致性校验。匹配的安装会被复用；依赖或压缩包变化后，即使 Desktop 版本不变，也会在完整暂存副本完成后替换目录。不含摘要的旧清单会在下次安装时被替换。用户自行添加的 Python 包仅在产物身份一致时保留。目录替换失败时保留之前的安装；解释器仍在运行时，Windows 可能拒绝替换。
@@ -290,7 +292,7 @@ macOS 在安装准备阶段等待产品主窗口退出全屏，再显示重启�
 
 普通更新弹窗、Windows 首次关闭提示和强更文档共用随壳打包的 UI design token。各文档在显示卡片前通过 `prefers-color-scheme` 解析 Electron 的应用主题，配色变化时同步暗色主题属性。欢迎页与更新文档复用同一初始化脚本。明确选择浅色／暗色及跟随系统共用此路径，隔离文档保持透明背景，仅暗色模式以基于 token 的 1 CSS px 内描边区分卡片，不改变尺寸；浅色模式不描边。
 
-启动后的自动检查只读取元数据。优先读取 GitHub Release 的静态索引。索引下载失败或旧版 macOS 索引只有 ZIP 时，通过 GitHub REST 接口读取发行信息。索引校验失败会停止本次检查。手动检查和自动检查共用进行中的请求。公开安装包按版本和摘要绑定。下载使用独立的 Electron 网络会话，支持系统代理、直连和本机 HTTP 或 SOCKS5 代理。切换线路后暂停再继续，或选择“重新下载”。同一进程内暂停保留已写入的数据。服务端返回完整内容时从头下载，分段起止位置或总长度异常时拒绝拼接。断流和临时 HTTP 故障最多自动重试两次。安装包只有通过完整长度和 SHA-512 校验才会进入平台准备阶段。
+启动后的自动检查只读取元数据。优先读取 GitHub Release 的静态索引。索引下载失败或旧版 macOS 索引只有 ZIP 时，通过 GitHub REST 接口读取发行信息。索引校验失败会停止本次检查。手动检查和自动检查共用进行中的请求。公开安装包按版本和摘要绑定。下载使用独立的 Electron 网络会话，支持系统代理、直连和本机 HTTP 或 SOCKS5 代理。切换线路后暂停再继续，或选择“重新下载”。同一进程内暂停保留已写入的数据。服务端返回完整内容时从头下载，分段起止位置或总长度异常时拒绝拼接。断流和临时 HTTP 故障最多自动重试两次。安装包只有通过完整长度和 SHA-512 校验才会进入平台准备阶段。 下载流提前结束或在接收过程中报错时，从已写入的位置重试，两次自动重试的上限不变。
 
 `DSH_DESKTOP_UPDATE_CHECK_INTERVAL_MS` 配置常规基础间隔，`DSH_DESKTOP_UPDATE_CHECK_MAX_BACKOFF_MS` 配置上限；两者均接受 1000 至 2147483647 的整数毫秒数，且上限不能小于间隔。省略上限时取一小时与间隔中的较大值。`DSH_DESKTOP_UPDATE_CHECK_JITTER` 配置 0 至 1 的抖动比例，默认 `0.2`；最终延迟至少一秒，且不超过上限。这些配置不改变强更策略轮询，也不授权下载重试。
 
