@@ -5742,6 +5742,11 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     description: 'Authenticated settings and observations; no request content or credentials are stored.',
     methods: [
       {
+        signature: 'markChanged(sessionId?: SessionId): void',
+        description: 'Record that durable totals or one conversation\'s priced rows changed. Open `watch` streams coalesce the mark into their next frame.',
+        parameters: [{ name: 'sessionId', description: 'Conversation whose rows changed; omit for a totals-only change.' }],
+      },
+      {
         signature: 'registerContinuation(handler: SpendContinuationHandler, capture: (id: SessionId) => boolean): () => Promise<void>',
         description: 'Register the lifecycle owner that captures and restores ordinary conversations.',
         parameters: [{ name: 'handler', description: 'Normal conversation restoration path.' }, { name: 'capture', description: 'Tests ownership of a live Session before creating a durable pause.' }],
@@ -5766,7 +5771,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: '@Remote async sessionUsage(sessionId: SessionId): Promise<SessionSpendUsage>',
-        description: 'Read recorded estimates for a conversation and all its side generations, even when limits are off.',
+        description: 'Read recorded estimates for a conversation, all its side generations and its quick questions, even when limits are off.',
         parameters: [{ name: 'sessionId', description: 'Conversation to inspect; only the application owner may read it.' }],
         returns: 'CNY estimate and bounded cumulative history, with missing usage or rates counted explicitly.',
       },
@@ -5775,6 +5780,18 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Read request-level costs for the application owner. Each page contains at most 500 rows.',
         parameters: [{ name: 'cursor', description: 'Resume a previous read at the named session and local offset.' }],
         returns: 'Price estimates grouped by billing conversation, the next cursor, and unreadable session ids.',
+      },
+      {
+        signature: '@Remote async sessionCost(sessionId: SessionId): Promise<SpendSeries | null>',
+        description: 'Read one conversation\'s priced rows for an incremental refresh.',
+        parameters: [{ name: 'sessionId', description: 'Conversation to read; only the application owner may read it.' }],
+        returns: 'The conversation\'s rows with its bill owner, or null when it no longer exists.',
+      },
+      {
+        signature: '@Remote({ mode: \'stream\' }) async *watch(signal: AbortSignal): AsyncIterable<SpendChange>',
+        description: 'Follow durable totals and conversation changes without polling.',
+        parameters: [{ name: 'signal', description: 'Client stream cancellation, including disconnect.' }],
+        returns: 'The current state, then one frame per coalesced change; in-flight readings refresh once a second while a request streams.',
       },
       {
         signature: '@Remote async configure(preferences: SpendPreferences): Promise<SpendSnapshot>',
@@ -14091,6 +14108,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type SpeechUnavailableReason = \'sign-in-required\';',
   },
   {
+    name: 'SpendChange',
+    declaration: 'export interface SpendChange {\n    revision: number;\n    sessions: SessionId[];\n    snapshot: SpendSnapshot;\n}',
+  },
+  {
     name: 'SpendContinuationHandler',
     declaration: 'export type SpendContinuationHandler = (claim: SpendPauseClaim, signal: AbortSignal) => Promise<SpendContinuationTarget | \'missing\' | \'unavailable\'>;',
   },
@@ -14109,6 +14130,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SpendLive',
     declaration: 'export interface SpendLive {\n    sessionId: SessionId;\n    time: number;\n    tokensPerSecond: number | null;\n    costPerMinute: number | null;\n}',
+  },
+  {
+    name: 'SpendOrigin',
+    declaration: 'export type SpendOrigin = \'main\' | \'side\' | \'btw\';',
   },
   {
     name: 'SpendParts',
@@ -14144,7 +14169,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SpendSeries',
-    declaration: 'export interface SpendSeries {\n    sessionId: SessionId;\n    billingId: SessionId;\n    requests: SpendRequest[];\n}',
+    declaration: 'export interface SpendSeries {\n    sessionId: SessionId;\n    billingId: SessionId;\n    origin?: SpendOrigin;\n    requests: SpendRequest[];\n}',
   },
   {
     name: 'SpendSnapshot',

@@ -406,6 +406,9 @@
       "path": "./packages/settings/settings"
     },
     {
+      "path": "./packages/settings/costs"
+    },
+    {
       "path": "./packages/credentials/credentials"
     },
     {
@@ -1001,6 +1004,9 @@
     },
     {
       "path": "./packages/skill/seep-knowledge"
+    },
+    {
+      "path": "./packages/skill/payloads-knowledge"
     },
     {
       "path": "./packages/util/product-version"

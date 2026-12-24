@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-web-app",
   "description": "The dsh browser-surface bundle: the web patch layer over dsh-base plus the runtime glue plugin (frontend dist serving, bash runtime variables, URL line)",
-  "version": "0.3.0-rc.4",
+  "version": "0.3.0-rc.5",
   "publishConfig": {
     "access": "public"
   },
@@ -152,6 +152,7 @@
     "@deepseek-ai/dsh-compaction-tool-result-pruner": "workspace:*",
     "@deepseek-ai/dsh-cordis-client-runner": "workspace:*",
     "@deepseek-ai/dsh-cordis-host-runner": "workspace:*",
+    "@deepseek-ai/dsh-costs": "workspace:*",
     "@deepseek-ai/dsh-deliverable-file-references": "workspace:*",
     "@deepseek-ai/dsh-file-reference": "workspace:*",
     "@deepseek-ai/dsh-file-reference-local": "workspace:*",
@@ -219,6 +220,7 @@
     "@deepseek-ai/dsh-client-ui-settings-memory": "workspace:*",
     "@deepseek-ai/dsh-skill-playbooks": "workspace:*",
     "@deepseek-ai/dsh-skill-seep-knowledge": "workspace:*",
+    "@deepseek-ai/dsh-skill-payloads-knowledge": "workspace:*",
     "@deepseek-ai/dsh-client-ui-security-proxy": "workspace:*",
     "@deepseek-ai/dsh-balance": "workspace:*",
     "@deepseek-ai/dsh-host-authentication-token": "workspace:*",

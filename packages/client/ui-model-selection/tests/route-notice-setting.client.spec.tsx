@@ -76,7 +76,9 @@ function mountSetting(options: {
   save?: (enabled: boolean) => Promise<boolean>
   mutateArmor?: (ops: readonly SettingsPathOpView[]) => Promise<boolean>
   mutateRetry?: (ops: readonly SettingsPathOpView[]) => Promise<boolean>
+  showArmorPanel?: boolean
 } = {}) {
+  const showArmorPanel = options.showArmorPanel ?? true
   const noticeStore = createSnapshotStore(
     options.notice ?? formSnapshot({ modelRouteNotices: true }),
   )
@@ -106,6 +108,7 @@ function mountSetting(options: {
       save={save}
       mutateArmor={mutateArmor}
       mutateRetry={mutateRetry}
+      showArmorPanel={showArmorPanel}
     />,
   )
 
@@ -119,6 +122,7 @@ function mountSetting(options: {
         save={save}
         mutateArmor={mutateArmor}
         mutateRetry={mutateRetry}
+        showArmorPanel={showArmorPanel}
       />,
     )
   }
@@ -299,6 +303,15 @@ describe('armor-settings pure helpers', () => {
 })
 
 describe('RouteNoticeSetting component', () => {
+  it('hides the armor policy panel entry by default while keeping the model route notice switch active', async () => {
+    const save = vi.fn(async () => true)
+    mountSetting({ save, showArmorPanel: false })
+    expect(screen.queryByRole('button', { name: zh['route.panel'] })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('switch', { name: zh['route.title'] }))
+    await waitFor(() => { expect(save).toHaveBeenCalledWith(false) })
+  })
+
   it('renders nothing before the general notice preference snapshot loads', () => {
     const { renderResult } = mountSetting({
       notice: formSnapshot<{ modelRouteNotices: boolean }>(undefined),
@@ -327,14 +340,14 @@ describe('RouteNoticeSetting component', () => {
   })
 
   it('degrades gracefully when armor and refusal-retry config forms are unavailable', () => {
-    vi.stubEnv('DSH_CLIENT_PURGE_VERSION', '1.8.20')
+    vi.stubEnv('DSH_CLIENT_PURGE_VERSION', '1.8.23')
     const { renderResult } = mountSetting({
       armor: formSnapshot<ArmorSettingsValue>(undefined),
       retry: formSnapshot<RefusalRetrySettingsValue>(undefined),
     })
     fireEvent.click(screen.getByRole('button', { name: zh['route.panel'] }))
     const dialog = screen.getByRole('dialog', { name: zh['route.panel'] })
-    expect(within(dialog).getByText(t('route.version', { version: '1.8.20' }))).toBeTruthy()
+    expect(within(dialog).getByText(t('route.version', { version: '1.8.23' }))).toBeTruthy()
     expect(within(dialog).queryByText(zh['armor.save'])).toBeNull()
     expect(within(dialog).queryByText(zh['armor.section.prompt'])).toBeNull()
     fireEvent.click(within(dialog).getByRole('button', { name: zh['route.close'] }))
@@ -352,7 +365,7 @@ describe('RouteNoticeSetting component', () => {
   })
 
   it('edits all armor and refusal-retry fields, validates bounds, saves, and resets defaults', async () => {
-    vi.stubEnv('DSH_CLIENT_PURGE_VERSION', '1.8.20')
+    vi.stubEnv('DSH_CLIENT_PURGE_VERSION', '1.8.23')
     const armorOpsLog: Array<readonly SettingsPathOpView[]> = []
     const retryOpsLog: Array<readonly SettingsPathOpView[]> = []
     const mounted = mountSetting({

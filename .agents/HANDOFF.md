@@ -1,6 +1,6 @@
 # DSHU 开发交接
 
-**2026.12.23.1 五个候选包（源码 `fa11b01c0a`）已收录 [24 个主题的网安防御摘编](requirements/2026-12-23-defense-library.md)，关于页第四格改回 PayloadsAllTheThings。** 后续主线 `1e41357c49`–`910e616621` 已完成首轮缺口收口、全仓源码深度审计三批修复与 TODO 高优先级五组收口，重打五平台安装包后方可随包交付。下文 `2026.12.23.0` 的实包结果只适用于旧版。
+**2026.12.23.1 五个候选包（源码 `fa11b01c0a`）已收录 [24 个主题的网安防御摘编](requirements/2026-12-23-defense-library.md)，关于页第四格改回 PayloadsAllTheThings。** 后续主线 `1e41357c49`–`9900822f3b` 已完成首轮缺口收口、全仓源码深度审计三批修复、TODO 高优先级五组收口、彻底清理真实目标保护以及 DSH `0.3.0-rc.5` / Community `1.8.23` 升级（并明确后续只跟进 `rc` / 正式版）；2026-12-24 决定本版默认隐藏独立「破甲」面板入口（保留后端配置与弹窗组件，顺延下一版）。重打五平台安装包后方可随包交付。下文 `2026.12.23.0` 的实包结果只适用于旧版。
 
 [项目资料索引](requirements/README.md) · [开发清单](TODO.md) · [发布稿](../发布稿/README.md)
 
@@ -27,7 +27,7 @@
 
 ## 下一正式版
 
-1. 在[开发清单](TODO.md#下一版)确认范围，核对[内核记录](../kernel/README.md)和[上游版本](requirements/dsh-purge-release-review.md)。从同一个干净提交打包，所有机器显式指定相同的 `--build-version`。
+1. 在[开发清单](TODO.md#下一版)确认范围，核对[内核记录](../kernel/README.md)和[上游版本](requirements/dsh-purge-release-review.md)（DSH 内核只跟进 `rc` / 正式版，不跟进 `alpha`）。从同一个干净提交打包，所有机器显式指定相同的 `--build-version`。
 2. 按[真机验收](requirements/2026-12-06-real-usage-acceptance.md)验证最终安装包，记录来源提交和文件摘要。覆盖旧版升级、会话与用户资料保留、图片发送、真实模型、子进程启动和平台依赖。分机操作参考[远端打包手册](requirements/2026-12-07-remote-packaging-runbook.md)，按当次实际主机核实路径。
 3. 确认[下一版 Release 说明](../发布稿/Release-下一版.md)已替换为本轮版本和内容，再按[收集和暂存](../apps/desktop/publishing/README.zh.md)生成下载表、校验值和更新器清单。发布后复核公开下载、Latest、标签和[旧客户端的更新路径](requirements/2026-11-25-release-handoff.md#两个已发布版本如何发现新安装包)。
 4. 公开下载与摘要核对通过后，立即按[构建后清理规范](requirements/post-build-cleanup.md)清理 `%USERPROFILE%/DSHU-Deliveries/` 及各打包机上的大体积安装包与中间构建目录，只保留轻量回执和验收记录，避免堆积占满 C 盘。

@@ -137,10 +137,15 @@ export interface SpendRequest {
   cost: number | null
 }
 
+/** Surface that made a request: the main conversation, a `/side` conversation or a `/btw` quick question. */
+export type SpendOrigin = 'main' | 'side' | 'btw'
+
 /** A page may split a long session. Only its new, locally authored requests are included. */
 export interface SpendSeries {
   sessionId: SessionId
   billingId: SessionId
+  /** Older Hosts omit it. */
+  origin?: SpendOrigin
   requests: SpendRequest[]
 }
 
@@ -155,6 +160,16 @@ export interface SpendReport {
   series: SpendSeries[]
   next: SpendCursor | null
   unavailable: SessionId[]
+}
+
+/** One coalesced durable change for a live cost view. */
+export interface SpendChange {
+  /** Monotonic sequence of this Host's frames; a reconnecting Client can detect a gap. */
+  revision: number
+  /** Conversations whose priced rows may have changed since the previous frame. */
+  sessions: SessionId[]
+  /** Durable totals and in-flight readings at this frame. */
+  snapshot: SpendSnapshot
 }
 
 /** Actual occupancy of a rolling ledger window, in millionths of a yuan. */

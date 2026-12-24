@@ -111,7 +111,9 @@ it.each([en, zh])('shows the maintainer and separates product and foundation ver
     .toBe('https://github.com/angusdevgo/Seep-Reverse-Lab/commit/8d28320793ed566b04634259217769cb9d5945de')
   expect(screen.getAllByRole('heading').at(-1)?.textContent).toBe(locale.aboutDefenseLibrary)
   expect(screen.getByText(locale.aboutDefenseCount.replace('{count}', '24'))).toBeTruthy()
-  expect(screen.getByText(locale.aboutDefenseScope)).toBeTruthy()
+  // The scope note renders with its slots filled, so assert the localized fragment inside the cell.
+  expect(screen.getByRole('heading', { name: locale.aboutDefenseLibrary }).parentElement?.textContent)
+    .toContain(locale === en ? 'topic articles' : '专题文档')
   expect(screen.getByText('22a2a5f0a301')).toBeTruthy()
   expect(screen.getByRole('link', { name: '1.1000' }).getAttribute('href')).toBe('https://github.com/Noelo-Lab/kuna')
   expect(screen.getByText(/Apache-2\.0/u).textContent).toContain(locale.aboutKuna)

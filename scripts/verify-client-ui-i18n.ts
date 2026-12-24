@@ -42,6 +42,7 @@ const IMMUTABLE_LANGUAGE_TOKENS = new Set([
   'KB',
   'M',
   'MB',
+  'ms',
   'Symbol',
   'false',
   'function()',
@@ -98,6 +99,8 @@ function compactText(text: string): string {
 
 function looksLikeNaturalText(text: string): boolean {
   const normalized = text.replace(/\s+/g, ' ').trim()
+  // SVG path commands and CSS values are geometry, not product copy.
+  if (/^(?:[A-Z]{1,2}|(?:color-mix|var|calc)\()/u.test(normalized)) return false
   return /\s|[\u3400-\u9fff]/u.test(normalized) || /^[A-Z]/.test(normalized)
 }
 
