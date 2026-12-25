@@ -98,10 +98,13 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "${PACKAGE_BUILD_SEQUENCE:-}" ]; then exit 0; fi
-          # Count successful runs since Shanghai midnight so each day's builds take fresh sequence numbers and never reuse a released version.
+          # Count successful linux-package runs since Shanghai midnight so each day's builds take fresh
+          # sequence numbers starting at 0 for the day's first build. The runs API ignores the workflow
+          # and created qualifiers here, so filter client-side instead of trusting total_count.
           epoch=$(TZ=Asia/Shanghai date -d "$(TZ=Asia/Shanghai date +%F) 00:00:00" +%s)
           start=$(date -u -d "@${epoch}" +%Y-%m-%dT%H:%M:%SZ)
-          count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?workflow=linux-package.yml&status=success&created>=${start}&per_page=100" --jq '.total_count')
+          count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?per_page=100" \
+            --jq "[.workflow_runs[] | select(.path == \".github/workflows/linux-package.yml\" and .conclusion == \"success\" and .created_at >= \"${start}\")] | length")
           echo "PACKAGE_BUILD_SEQUENCE=$count" >> "$GITHUB_ENV"
           echo "Daily build sequence for $(TZ=Asia/Shanghai date +%F): $count"
       - name: Install locked dependencies
