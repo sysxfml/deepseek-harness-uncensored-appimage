@@ -94,3 +94,55 @@ it('fills the brand panel with the version change and the release facts', async 
   expect(p.document.getElementById('released-row')!.hidden).toBe(false)
   expect(p.document.getElementById('size-row')!.hidden).toBe(false)
 })
+
+it('closes cleanly on Escape before the initial status read settles and keeps longer outer code fences intact', async () => {
+  const p = page()
+  const state = view(['````', '```', 'nested fence line', '```', '````'].join('\n'))
+  const statusGate = Promise.withResolvers<typeof state>()
+  const actions: Array<[number, string, string]> = []
+  Object.defineProperty(p.dom.window, 'dshuUpdates', { value: {
+    status: () => statusGate.promise,
+    action: async (revision: number, id: string, selected: string) => { actions.push([revision, id, selected]); return true },
+    subscribe: () => () => {},
+  } })
+  p.run('update-markdown')
+  p.run('update-center')
+  p.dom.window.dispatchEvent(new p.dom.window.KeyboardEvent('keydown', { key: 'Escape' }))
+  statusGate.resolve(state)
+  await expect.poll(() => actions).toEqual([[1, 'close', 'system']])
+  expect(p.document.querySelector('#notes pre code')?.textContent).toBe('```\nnested fence line\n```')
+})
+
+it('moves focus to close without throwing when footer actions clear, hides blank speed/eta row, and deduplicates DSHU title', async () => {
+  const p = page()
+  const initial = view(`DSHU ${VERSION}\n\n- 优化了断点续传`)
+  let push: ((next: typeof initial) => void) | undefined
+  Object.defineProperty(p.dom.window, 'dshuUpdates', { value: {
+    status: async () => initial,
+    action: async () => true,
+    subscribe: (listener: (next: typeof initial) => void) => { push = listener; return () => {} },
+  } })
+  p.run('update-markdown')
+  p.run('update-center')
+  await expect.poll(() => p.document.querySelectorAll('footer button').length).toBe(1)
+  expect(p.document.querySelector('#notes p')).toBeNull()
+  expect([...p.document.querySelectorAll('#notes li')].map(node => node.textContent)).toEqual(['优化了断点续传'])
+
+  const primary = p.document.querySelector('footer button.primary') as HTMLButtonElement
+  primary.focus()
+  expect(p.document.activeElement).toBe(primary)
+
+  // Transition into verifying (empty footer, no speed/eta) while focus is inside footer.
+  push!({
+    ...initial,
+    revision: 2,
+    phase: 'verifying',
+    actions: ['close'],
+    percent: 100,
+    transferred: 1024,
+    speed: 0,
+  })
+  expect(p.document.querySelectorAll('footer button')).toHaveLength(0)
+  expect(p.document.activeElement).toBe(p.document.getElementById('close'))
+  expect(p.document.getElementById('speed')!.parentElement!.hidden).toBe(true)
+})

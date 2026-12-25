@@ -1,10 +1,9 @@
 /** The update card owns presentation and a fixed action set. Only the coordinator owns files and versions. */
 import { EventEmitter } from 'node:events'
 import { expect, it, vi, onTestFinished } from 'vitest'
-import type { BrowserWindow } from 'electron'
+import type { WebFrameMain } from 'electron'
 import type { DesktopUpdateState } from '../src/ipc.ts'
 import { UPDATE_CENTER } from '../src/update-center-ipc.ts'
-import type { DesktopUpdateOverlay } from '../src/update-overlay.ts'
 import { resolveDesktopLocale } from '../src/locale.ts'
 
 const { handlers, views, openExternal } = vi.hoisted(() => ({
@@ -13,7 +12,9 @@ const { handlers, views, openExternal } = vi.hoisted(() => ({
 class TestView {
   destroyed = false
   readonly webContents = Object.assign(new EventEmitter(), {
-    mainFrame: { url: UPDATE_CENTER.url }, send: vi.fn(), setWindowOpenHandler: vi.fn(),
+    mainFrame: { url: UPDATE_CENTER.url } as WebFrameMain,
+    send: vi.fn(),
+    setWindowOpenHandler: vi.fn(),
   })
   constructor() { views.push(this) }
   async loadURL() {}
@@ -21,8 +22,8 @@ class TestView {
   destroy() { if (this.destroyed) return; this.destroyed = true; this.webContents.emit('destroyed') }
   focus() {}
 }
-const overlays = { create: () => new TestView() as unknown as DesktopUpdateOverlay }
-const parent = { isDestroyed: () => false } as unknown as BrowserWindow
+const overlays = { create: () => new TestView() }
+const parent = { isDestroyed: () => false }
 
 vi.mock('electron', () => ({
   ipcMain: {
@@ -127,4 +128,38 @@ it('applies the selected route before manual checks and rejects invalid routes',
   await expect(h.request('check', h.view().revision, 'direct')).resolves.toBe(true)
   expect(h.updates.selectRoute).toHaveBeenLastCalledWith('direct')
   await expect(h.request('check', h.view().revision, 'https://mirror.example')).rejects.toThrow('invalid local proxy')
+})
+
+it('serializes overlapping restart requests and keeps active state owned by the restarted download', async () => {
+  const h = setup()
+  const firstDownload = Promise.withResolvers<undefined>()
+  const secondDownload = Promise.withResolvers<undefined>()
+  const cancelGate = Promise.withResolvers<DesktopUpdateState>()
+  let calls = 0
+  h.updates.download.mockImplementation(() => (++calls === 1 ? firstDownload.promise : secondDownload.promise))
+  h.updates.cancelDownload.mockImplementation(() => cancelGate.promise)
+
+  await h.center.open(false)
+  const initialDownload = h.request('download')
+  h.updates.state = { phase: 'downloading', version, percent: 40, bytesPerSecond: 100 }
+  h.center.sync()
+
+  const downloadingRev = h.view().revision
+  const restartOne = h.request('restart', downloadingRev, 'direct')
+  const restartTwo = h.request('restart', downloadingRev, 'system')
+
+  h.updates.state = { phase: 'available', version }
+  cancelGate.resolve({ phase: 'available', version })
+  await expect(restartTwo).resolves.toBe(false)
+  await expect.poll(() => h.updates.download.mock.calls.length).toBe(2)
+
+  // Settling the superseded download must not clear active ownership of the restarted download.
+  firstDownload.resolve(undefined)
+  await initialDownload
+  h.updates.state = { phase: 'idle' }
+  h.center.sync()
+  await expect(h.request('check', h.view().revision, 'system')).resolves.toBe(false)
+
+  secondDownload.resolve(undefined)
+  await expect(restartOne).resolves.toBe(true)
 })

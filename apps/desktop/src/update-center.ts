@@ -1,23 +1,35 @@
 /** In-window update card and version-bound actions for optional Desktop releases. */
-import { ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import { ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { displayProductVersion, parseCalendarVersion } from '@deepseek-ai/dsh-product-version/bootstrap'
 import type { DesktopLocale } from './locale.ts'
 import type { DesktopUpdateCoordinator } from './update-coordinator.ts'
 import { desktopUpdateErrorSummary } from './update-presentation.ts'
 import { updateLanguages } from './update-languages.ts'
 import { UPDATE_CENTER } from './update-center-ipc.ts'
-import type { DesktopUpdateOverlay, DesktopUpdateOverlays } from './update-overlay.ts'
+import type { DesktopUpdateOverlay } from './update-overlay.ts'
 import { downloadRoute } from './updates/installer-transfer.ts'
 
 type Action = 'check' | 'notes' | 'download' | 'pause' | 'resume' | 'cancel' | 'restart' | 'install' | 'close'
 
-interface Options {
+type OverlayWebContents = {
+  readonly mainFrame: WebContents['mainFrame']
+  send(channel: string, ...args: unknown[]): void
+  setWindowOpenHandler(handler: () => { action: 'deny' }): void
+  once(event: 'destroyed', listener: () => void): unknown
+  on(event: 'will-navigate', listener: (event: { preventDefault(): void }) => void): unknown
+}
+
+type OverlaySurface = Omit<DesktopUpdateOverlay, 'webContents'> & {
+  readonly webContents: OverlayWebContents
+}
+
+interface Options<Owner extends { isDestroyed(): boolean } = BrowserWindow, Overlay extends OverlaySurface = DesktopUpdateOverlay> {
   readonly preload: string
   readonly installed: string
   readonly locale: () => DesktopLocale
   readonly blocked: () => boolean
-  readonly overlays: Pick<DesktopUpdateOverlays, 'create'>
-  readonly parent: () => BrowserWindow | undefined
+  readonly overlays: { create(parent: Owner, preload: string): Overlay }
+  readonly parent: () => Owner | undefined
   readonly updates: Pick<DesktopUpdateCoordinator, 'state' | 'revision' | 'checkedInfo' | 'installerExtension' | 'canPause'
     | 'downloadRoute' | 'download' | 'install' | 'pause' | 'selectRoute' | 'cancelDownload'>
   readonly check: () => Promise<void>
@@ -25,16 +37,21 @@ interface Options {
 }
 
 /** The renderer can choose a displayed action but cannot supply an installer, version or release URL. */
-export class DesktopUpdateCenter {
-  private view: DesktopUpdateOverlay | undefined
+export class DesktopUpdateCenter<
+  Owner extends { isDestroyed(): boolean } = BrowserWindow,
+  Overlay extends OverlaySurface = DesktopUpdateOverlay,
+> {
+  private view: Overlay | undefined
   private revision = 0
   private previous = ''
   private checking = false
   private active = false
+  private restarting = false
+  private operation = 0
   private disposed = false
 
   /** @param options - Main-owned coordinator, lifecycle policy and card configuration. */
-  constructor(private readonly options: Options) {
+  constructor(private readonly options: Options<Owner, Overlay>) {
     ipcMain.handle(UPDATE_CENTER.status, (event) => { this.owned(event); return this.snapshot() })
     ipcMain.handle(UPDATE_CENTER.action, (event, revision: unknown, action: unknown, route: unknown) => {
       this.owned(event)
@@ -203,12 +220,19 @@ export class DesktopUpdateCenter {
     if (action === 'resume') { updates.selectRoute(downloadRoute(selection)); return true }
     if (action === 'cancel') { await updates.cancelDownload(); return true }
     if (action === 'restart') {
+      if (this.restarting) return false
       const route = downloadRoute(selection)
-      const settled = await updates.cancelDownload()
-      if (this.unavailable() || revision !== updates.revision
-        || settled.phase !== 'available' || settled.version !== version) return false
-      updates.selectRoute(route)
+      this.restarting = true
+      try {
+        const settled = await updates.cancelDownload()
+        if (this.unavailable() || revision !== updates.revision
+          || settled.phase !== 'available' || settled.version !== version) return false
+        updates.selectRoute(route)
+      } finally {
+        this.restarting = false
+      }
     } else if (this.active) return false
+    const current = ++this.operation
     this.active = true
     try {
       if (action === 'check') {
@@ -226,8 +250,10 @@ export class DesktopUpdateCenter {
       }
       return true
     } finally {
-      this.active = false
-      this.checking = false
+      if (this.operation === current) {
+        this.active = false
+        this.checking = false
+      }
       this.sync()
     }
   }

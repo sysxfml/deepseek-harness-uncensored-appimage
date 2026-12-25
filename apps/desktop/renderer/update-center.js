@@ -42,6 +42,10 @@ function validLocalProxy(value) {
 }
 
 async function choose(id, button) {
+  if (!current) {
+    try { render(await api.status()) } catch (err) { void err; return }
+    if (!current) return
+  }
   const selected = route.value === 'proxy' ? proxy.value.trim() : route.value
   if (['check', 'download', 'restart', 'resume'].includes(id) && route.value === 'proxy' && !validLocalProxy(selected)) {
     showError(current.text.invalidProxy)
@@ -106,9 +110,12 @@ function render(view) {
   progress.setAttribute('aria-label', view.heading)
   byId('bytes').textContent = text.remaining + ' · ' + bytes(transferred)
   byId('percent').textContent = format.format(percent) + '%'
-  byId('speed').textContent = speed > 0 ? text.speed + ' · ' + bytes(speed) + text.perSecond
+  const speedText = speed > 0 ? text.speed + ' · ' + bytes(speed) + text.perSecond
     : phase === 'downloading' && !view.paused ? text.connecting : ''
-  byId('eta').textContent = speed > 0 && total > transferred ? text.eta + ' · ' + stamp(Math.ceil((total - transferred) / speed)) : ''
+  const etaText = speed > 0 && total > transferred ? text.eta + ' · ' + stamp(Math.ceil((total - transferred) / speed)) : ''
+  byId('speed').textContent = speedText
+  byId('eta').textContent = etaText
+  byId('speed').parentElement.hidden = !speedText && !etaText
   byId('detail').hidden = !view.detail
   byId('detail').textContent = view.detail
   byId('release').hidden = !view.notes && !actions.includes('notes')
@@ -127,7 +134,7 @@ function render(view) {
   for (const option of route.options) option.textContent = text[option.value]
   if (first) {
     route.value = typeof view.route === 'string' ? view.route : 'proxy'
-    proxy.value = view.route.proxy || ''
+    proxy.value = typeof view.route === 'object' && view.route !== null ? view.route.proxy || '' : ''
     refreshRoute()
   }
   const rebuild = !current || view.revision !== current.revision || view.locale !== current.locale
@@ -146,7 +153,7 @@ function render(view) {
     button.onclick = () => choose(id, button)
     footer.append(button)
   }
-  if (focus) footer.lastElementChild.focus()
+  if (focus) (footer.lastElementChild ?? close).focus()
 }
 const unsubscribe = api.subscribe(view => { sequence++; render(view) })
 window.addEventListener('pagehide', unsubscribe, { once: true })

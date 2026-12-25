@@ -204,8 +204,6 @@ export function AboutDialog({ t, close, open = true, openUpdates }: {
             <h3>{t('aboutDefenseLibrary')}</h3>
             <dl className={css.metadata}>
               <div className={css.primaryMeta}>
-                <dt className={css.srOnly}>{t('aboutDefenseCount')}</dt>
-                <dd className={css.badge}>{t('aboutDefenseCount', { count: defenseCount })}</dd>
                 <dt className={css.srOnly}>{t('buildCommit')}</dt>
                 <dd className={css.commit} title={defenseCommit}>{process.env.DSH_CLIENT_DEFENSE_REPOSITORY === undefined
                   ? defenseCommit.slice(0, 12)

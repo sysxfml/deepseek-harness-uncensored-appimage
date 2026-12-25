@@ -90,7 +90,6 @@ export function WelcomeNotice(props: WelcomeNoticeProps): ReactNode {
   const tile = useRef<HTMLDivElement>(null)
   const mark = t('welcomeMark')
   const state = useWelcome(snapshot => snapshot)
-  const version = process.env.DSH_CLIENT_FORK_VERSION?.trim()
   const signedIn = props.useSignedIn(value => value)
   const models = useModels(snapshot => snapshot)
   const readiness = onboardingReadiness(models)
@@ -167,7 +166,6 @@ export function WelcomeNotice(props: WelcomeNoticeProps): ReactNode {
           <div ref={tile} className={css.emblem} aria-hidden="true"><Emblem /></div>
           <Wordmark label={mark} />
           <p className={css.motto}>{t('welcomeBody')}</p>
-          {version && <span className={css.version}>{version}</span>}
         </div>
         <canvas ref={canvas} className={css.stream} aria-hidden="true" />
         <button className={css.enter} type="button" aria-busy={checking}

@@ -3759,6 +3759,28 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-message-feedback -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-mode-tool-mandate -->
+<a id="deepseek-aidsh-mode-tool-mandate"></a>
+
+## `@deepseek-ai/dsh-mode-tool-mandate`
+
+- `inject`: `systemPrompt`
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/context/mode-tool-mandate/src/index.ts:40`](../packages/context/mode-tool-mandate/src/index.ts)
+
+```ts config-catalog
+/** Validated runtime configuration delivered to {@link apply}, accepting plain or volatile fields. */
+export interface ApplyConfig {
+  /** Force a per-item REA workbench check before answering in reverse mode; defaults to false. */
+  reaTools?: Volatile<boolean> | boolean | undefined
+  /** Force a per-item Seep knowledge check before answering in reverse mode; defaults to false. */
+  seepKnowledge?: Volatile<boolean> | boolean | undefined
+  /** Force a per-item PayloadsAllTheThings check before answering in security mode; defaults to false. */
+  payloadsKnowledge?: Volatile<boolean> | boolean | undefined
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-mode-tool-mandate -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-notion -->
 <a id="deepseek-aidsh-notion"></a>
 
@@ -6631,7 +6653,7 @@ export interface ApplyConfig {
   /** Armor language for fork-owned layers; `none` disables the whole plugin. */
   language?: ArmorLanguage | undefined
   /**
-   * `upstream` mounts the measured composite fork armor plus the v1.8.23
+   * `upstream` mounts the measured composite fork armor plus the v1.8.24
    * upstream default prompt; `fork` keeps only the legacy fork text.
    */
   kernel?: Volatile<KernelMode> | KernelMode | undefined
