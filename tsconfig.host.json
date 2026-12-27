@@ -103,6 +103,9 @@
       "path": "./packages/interaction/action-cards"
     },
     {
+      "path": "./packages/client/ui-workspace/tsconfig.host.json"
+    },
+    {
       "path": "./packages/client/ui-session-status/tsconfig.host.json"
     },
     {
@@ -301,6 +304,9 @@
       "path": "./packages/attachment/attachment-local"
     },
     {
+      "path": "./packages/llm/auxiliary-model"
+    },
+    {
       "path": "./packages/llm/llm"
     },
     {
@@ -395,6 +401,12 @@
     },
     {
       "path": "./packages/session-query/session-query-sqlite"
+    },
+    {
+      "path": "./packages/session-search/session-search"
+    },
+    {
+      "path": "./packages/session-search/session-search-sqlite"
     },
     {
       "path": "./packages/experimental/deepseek-chat-import/tsconfig.host.json"

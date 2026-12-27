@@ -31,6 +31,12 @@ interface MainSelection {
   readonly subagentAddress?: SubagentAddress
 }
 
+/** AndroidX WebKit exposes this message port only in the authenticated local WebView. */
+interface AndroidWorkspacePort {
+  onmessage: ((event: MessageEvent<unknown>) => void) | null
+  postMessage(value: string): void
+}
+
 /** Content preparation and Agent preset for the Session a Workspace flow opens. */
 export interface StartSessionOptions extends DraftInitializationOptions {
   /** Agent preset the Session runs; the Host default when omitted. */
@@ -209,6 +215,8 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     private readonly notify: (toast: RowToast) => void,
   ) {
     super(ctx, 'uiWorkspace')
+    const android = (globalThis as typeof globalThis & { DshuWorkspace?: AndroidWorkspacePort }).DshuWorkspace
+    if (android !== undefined) ctx.effect(() => this.bindAndroidWorkspace(android), 'ui-workspace: Android files')
     ctx.effect(() => {
       const stop = this.watchNavigation()
       return () => {
@@ -219,6 +227,72 @@ class UiWorkspaceService extends Service implements UiWorkspace {
         reference?.release()
       }
     }, 'ui-workspace: Workspace navigation policy')
+  }
+
+  private bindAndroidWorkspace(port: AndroidWorkspacePort): () => void {
+    let previous: string | undefined
+    let active = true
+    let busy = false
+    const publish = (): void => {
+      const selected = this.selection.getSnapshot().sessionId
+      const { items, phase } = this.workspaces.list.getSnapshot()
+      const path = selected === undefined ? '' : items.find(item => item.sessionIds.includes(selected))?.path ?? ''
+      const snapshot = JSON.stringify({
+        kind: 'workspace', path, ready: phase === 'ready',
+        items: items.map(item => ({ id: item.workspaceId, path: item.path, title: item.title })),
+      })
+      if (previous === snapshot) return
+      port.postMessage(snapshot)
+      previous = snapshot
+    }
+    const run = async (value: string): Promise<void> => {
+      busy = true
+      try {
+        const request: unknown = JSON.parse(value)
+        if (typeof request !== 'object' || request === null || !('action' in request) || !('path' in request)
+          || typeof request.path !== 'string' || !request.path.startsWith('/') || request.path.includes('\0')) {
+          port.postMessage(JSON.stringify({ kind: 'error' }))
+          return
+        }
+        const { action, path } = request
+        const { items, phase } = this.workspaces.list.getSnapshot()
+        const current = items.find(item => item.path === path)
+        if (phase !== 'ready' || ('id' in request && (current === undefined || request.id !== current.workspaceId))) {
+          port.postMessage(JSON.stringify({ kind: 'error' }))
+          return
+        }
+        if (action === 'remove' && current !== undefined && 'id' in request) {
+          await this.workspaces.delete(current.workspaceId)
+        } else if (action === 'open' || action === 'add') {
+          const workspace = current ?? await this.workspaces.create({ path })
+          if (active && action === 'open') await this.openWorkspace(workspace.workspaceId)
+        } else {
+          port.postMessage(JSON.stringify({ kind: 'error' }))
+          return
+        }
+        if (active) port.postMessage(JSON.stringify({ kind: 'completed', action }))
+      } catch (_failure) {
+        if (active) port.postMessage(JSON.stringify({ kind: 'error' }))
+      } finally {
+        busy = false
+      }
+    }
+    port.onmessage = ({ data }) => {
+      if (typeof data !== 'string' || busy) {
+        port.postMessage(JSON.stringify({ kind: 'error' }))
+        return
+      }
+      void run(data)
+    }
+    const offSelection = this.selection.subscribe(publish)
+    const offList = this.workspaces.list.subscribe(publish)
+    publish()
+    return () => {
+      active = false
+      port.onmessage = null
+      offSelection()
+      offList()
+    }
   }
 
   connectWorkspace(workspaceId: WorkspaceId, options: Pick<StartSessionOptions, 'agentPreset'> = {}): Promise<SessionId> {

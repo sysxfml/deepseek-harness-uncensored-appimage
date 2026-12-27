@@ -316,7 +316,7 @@ export interface Config {
 
 - `inject`: `agentDefaultModel` · `agents` · `attachments` · `fileUploads` · `llm` · `remoteAccess` · `sessions` · `sessionProjections` · `sessionQuery` · `typert` · `typertGateway` · `workspaceRegistry`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/api/session-controller/src/index.ts:142`](../packages/api/session-controller/src/index.ts)
+- `source`: [`packages/api/session-controller/src/index.ts:144`](../packages/api/session-controller/src/index.ts)
 
 ```ts config-catalog
 /** Plain deployment options or the Loader's already-resolved live configuration. */
@@ -352,6 +352,8 @@ export interface Config {
   readonly predictionOutputBytes?: number
   /** Request deadline in milliseconds, including spending admission waits. */
   readonly predictionTimeoutMs?: number
+  /** Maximum hits requested per expanded continuation window in `session/searchStream`. Defaults to 100. */
+  readonly searchExpandedLimit?: number
 }
 
 /** Deployment policy after schema defaults have been applied. */
@@ -583,6 +585,30 @@ export interface Config {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-attachment-local -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-auxiliary-model -->
+<a id="deepseek-aidsh-auxiliary-model"></a>
+
+## `@deepseek-ai/dsh-auxiliary-model`
+
+- `inject`: `llm`
+- `refs`: [`LlmCallConfig`](subsystems/llm-streaming.md) · `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/llm/auxiliary-model/src/index.ts:36`](../packages/llm/auxiliary-model/src/index.ts)
+
+```ts config-catalog
+/** Shared default for all tasks that follow the auxiliary model. */
+export interface Config {
+  /** Defaults to the caller's primary model. Automatic tries the listed candidates before the primary model. */
+  model: Volatile<Route | 'automatic' | 'primary'>
+  /** Preferred level for tasks that inherit the shared model's effort. */
+  reasoningEffort: Volatile<string | undefined>
+  /** Deployment order for Automatic. Missing entries allow the next candidate. */
+  candidates: readonly Route[]
+}
+
+type Route = Pick<LlmCallConfig, 'provider' | 'model'>
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-auxiliary-model -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-balance -->
 <a id="deepseek-aidsh-balance"></a>
@@ -2277,7 +2303,7 @@ export interface Config {
 - `source`: [`packages/experimental/translator/src/index.ts:25`](../packages/experimental/translator/src/index.ts)
 
 ```ts config-catalog
-/** Routing and bounds for anonymous requests and independent native model translation. */
+/** Routing and bounds for anonymous requests and independent auxiliary-model translation. */
 export interface Config {
   /** Provider selected when a consumer omits it. */
   provider: TranslationProvider
@@ -2289,22 +2315,19 @@ export interface Config {
   timeoutMs: number
   /** Maximum UTF-16 code units per request; at least two to admit one supplementary-plane character. */
   maxTextChars: number
-  /** Maximum anonymous JSON-body bytes or paid assembled UTF-8 translation bytes. */
+  /** Maximum anonymous JSON-body bytes or retained UTF-8 model output, including reasoning. */
   maxResponseBytes: number
-  /** Deadline for native admission and complete translation output, in milliseconds. */
-  deepseekTimeoutMs: number
-  /** Requested output-token cap for independent native Flash translation. */
-  deepseekMaxOutputTokens: number
+  /** Deadline for auxiliary route selection, storage, and complete translation output, in milliseconds. */
+  llmTimeoutMs: number
+  /** Requested output-token cap for independent auxiliary translation. */
+  llmMaxOutputTokens: number
 }
 
-/** Explicit anonymous endpoint or native paid model route. */
-export type TranslationProvider = AnonymousTranslationProvider | PaidTranslationProvider
+/** Anonymous endpoint or the shared auxiliary model. */
+export type TranslationProvider = AnonymousTranslationProvider | 'llm'
 
 /** Anonymous browser endpoint selected for one translation. */
 export type AnonymousTranslationProvider = 'google' | 'bing'
-
-/** Explicit native DeepSeek credential route selected for paid translation. */
-export type PaidTranslationProvider = 'deepseek-account' | 'deepseek-official'
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-experimental-translator -->
 
@@ -3069,7 +3092,7 @@ export interface Config {
 
 - `inject`: `llm`
 - `refs`: `Api` (`@earendil-works/pi-ai`) · `CacheRetention` (`@earendil-works/pi-ai`) · `ChatTemplateKwargValue` (`@earendil-works/pi-ai`) · `Model` (`@earendil-works/pi-ai`) · `ModelThinkingLevel` (`@earendil-works/pi-ai`) · `OpenAICompletionsCompat` (`@earendil-works/pi-ai`) · [`RetryPolicyConfig`](../packages/llm/llm/src/index.ts) · `ThinkingBudgets` (`@earendil-works/pi-ai`) · `Transport` (`@earendil-works/pi-ai`) · `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/llm/llm-pi-ai/src/config.ts:261`](../packages/llm/llm-pi-ai/src/config.ts)
+- `source`: [`packages/llm/llm-pi-ai/src/config.ts:265`](../packages/llm/llm-pi-ai/src/config.ts)
 
 ```ts config-catalog
 /** Plugin configuration: the provider routes this instance owns. */
@@ -3181,7 +3204,7 @@ export interface PiAiProviderProfile {
   requestImageBudgetCount?: number
   /** Total-pixel budget for each deterministic inline request version. */
   requestImagePixelBudget?: number
-  /** Maximum width and height for each request image; omission uses the selected pi-ai model's resize limits. */
+  /** Sets both request image limits in pixels. Omission uses the catalog width and height, defaulting each missing limit to 2000. */
   requestImageMaxDimension?: number
   /**
    * Hard per-image encoded-byte cap overriding the selected model's base64 budget.
@@ -4661,7 +4684,7 @@ export type SessionLogCompressionLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 
 ## `@deepseek-ai/dsh-session-persistence-jsonl`
 
-- `source`: [`packages/session/session-persistence-jsonl/src/index.ts:106`](../packages/session/session-persistence-jsonl/src/index.ts)
+- `source`: [`packages/session/session-persistence-jsonl/src/index.ts:107`](../packages/session/session-persistence-jsonl/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config for the JSONL backend's root, physical encoding, and listing concurrency. */
@@ -4810,6 +4833,118 @@ export interface Config {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-session-reference -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-session-search-sqlite -->
+<a id="deepseek-aidsh-session-search-sqlite"></a>
+
+## `@deepseek-ai/dsh-session-search-sqlite`
+
+- `refs`: [`SessionSearchField`](subsystems/session-search.md)
+- `source`: [`packages/session-search/session-search-sqlite/src/index.ts:48`](../packages/session-search/session-search-sqlite/src/index.ts)
+
+```ts config-catalog
+/** Index location, field selection, ranking weights, result bounds, and indexing pace of the search provider. */
+export interface Config {
+  /**
+   * Disposable index file or `:memory:`.
+   * Omission shares a cache by store and extraction settings, or uses memory for an unidentified store.
+   */
+  indexPath?: string
+  /** Journal mode of the index. Defaults to `wal`. */
+  journalMode?: SearchJournalMode
+  /** Index assistant reasoning so `thinking` can be searched. Defaults to `true`. */
+  indexThinking?: boolean
+  /** Index tool result text so `tool-result` can be searched. Defaults to `false`. */
+  indexToolResults?: boolean
+  /** UTF-8 bytes of tool-call arguments kept per call; `0` keeps all. Defaults to 1048576. */
+  maxToolCallBytes?: number
+  /** UTF-8 bytes of tool-result text kept per result; `0` keeps all. Defaults to 4096. */
+  maxToolResultBytes?: number
+  /** UTF-8 bytes of each prompt, response, or reasoning text kept; `0` keeps all. Defaults to 1048576. */
+  maxMessageBytes?: number
+  /**
+   * Fields searched when a query omits `fields`; unindexed entries are dropped.
+   * Defaults to title, prompt, response, thinking, and tool calls.
+   */
+  defaultFields?: SessionSearchField[]
+  /** Relative ranking weight of each field. */
+  weights?: Partial<SearchWeights>
+  /** Hits returned when a query omits `limit`. Defaults to 20. */
+  defaultLimit?: number
+  /** Largest accepted `limit`. Defaults to 100. */
+  maxLimit?: number
+  /** Excerpt length in Unicode code points. Defaults to 160. */
+  snippetChars?: number
+  /** Texts one window of a scan for short non-CJK terms verifies. Defaults to 1024. */
+  candidateWindow?: number
+  /** Newest candidate texts one cross-Session search ranks together. Defaults to 4096. */
+  candidateLimit?: number
+  /**
+   * Candidate texts one cross-Session search verifies at most while no more Sessions than its limit matched;
+   * at least `candidateLimit`. Defaults to 65536.
+   */
+  candidateDepth?: number
+  /** Minimum milliseconds between fallback full-store reconciliations triggered by queries after startup. Defaults to 86400000. */
+  refreshIntervalMs?: number
+  /**
+   * Shorter minimum milliseconds between stoppable background reconciliations triggered while search is actively used
+   * (`0` disables opportunistic active-search scans and keeps `refreshIntervalMs` only). Defaults to 5000.
+   */
+  activeSearchRefreshMs?: number
+  /** Sessions one build slice reads before yielding to queries and the background cooldown. Defaults to 2. */
+  buildSessions?: number
+  /**
+   * Milliseconds of indexing after which one build slice stops, after at least one event; a longer Session continues
+   * in the next slices, and a read that must finish one Session commits it in transactions of about this duration.
+   * `0` indexes one event per slice. Defaults to 50.
+   */
+  buildSliceMs?: number
+  /**
+   * Milliseconds a query waits for outstanding indexing before it answers from the
+   * part already indexed and reports `complete: false`. Defaults to 250.
+   */
+  queryWaitMs?: number
+  /** Minimum pause in milliseconds between background indexing slices. Defaults to 5. */
+  backgroundPauseMs?: number
+  /**
+   * Rest-to-work multiplier applied to warmup slice duration to reduce average background CPU use
+   * (`0` uses `backgroundPauseMs` only). Defaults to 3.
+   */
+  warmupCooldownMultiplier?: number
+  /** Maximum adaptive pause in milliseconds between two warmup slices. Defaults to 2000. */
+  maxWarmupPauseMs?: number
+  /** Milliseconds after startup before warmup indexing begins. Defaults to 5000. */
+  warmupDelayMs?: number
+  /** Start indexing in the background after startup instead of waiting for the first query. Defaults to `true`. */
+  warmup?: boolean
+  /** Searchable live events one Session buffers in memory before falling back to persistence reads. Defaults to 10000. */
+  maxLiveBufferEvents?: number
+  /** Minimum UTF-8 byte length of stored doc text compressed as Zstandard (`0` stores plain text). Defaults to 2048. */
+  compressDocBytes?: number
+  /** Milliseconds SQLite waits on a concurrent index lock before failing. Defaults to 5000. */
+  busyTimeoutMs?: number
+}
+
+/** Supported SQLite journal modes for the derived search database. */
+export type SearchJournalMode = 'wal' | 'delete' | 'truncate' | 'persist'
+
+/** Relative weight of each field; a match's score is multiplied by its field's weight. */
+export interface SearchWeights {
+  /** Weight of title matches. Defaults to 4. */
+  readonly title: number
+  /** Weight of text the user sent. Defaults to 3. */
+  readonly prompt: number
+  /** Weight of assistant response text. Defaults to 2. */
+  readonly response: number
+  /** Weight of assistant reasoning. Defaults to 1. */
+  readonly thinking: number
+  /** Weight of tool names and arguments. Defaults to 1.5. */
+  readonly toolCall: number
+  /** Weight of tool result text. Defaults to 0.5. */
+  readonly toolResult: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-session-search-sqlite -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-session-telemetry-otel -->
 <a id="deepseek-aidsh-session-telemetry-otel"></a>
@@ -5827,11 +5962,11 @@ export interface Config {
 
 - `inject`: `agents` · `sessions` · `sessionProjections` · `tools` · `llm` · `systemPrompt`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/experimental/timeline/src/config.ts:53`](../packages/experimental/timeline/src/config.ts)
+- `source`: [`packages/experimental/timeline/src/config.ts:51`](../packages/experimental/timeline/src/config.ts)
 
 ```ts config-catalog
 /** Loader input with live references for settings that can change without a restart. */
-export interface PluginConfig extends Pick<Config, 'maxTasks' | 'maxTrees' | 'maxConcurrent' | 'timeoutMs' | 'maxResponseBytes' | 'reportMaxTokens' | 'reportReasoningEffort'> {
+export interface PluginConfig extends Pick<Config, 'maxTasks' | 'maxTrees' | 'maxConcurrent' | 'timeoutMs' | 'maxResponseBytes' | 'reportMaxTokens'> {
   /** Generate new interval reports. */
   reportsEnabled: Volatile<Config['reportsEnabled']>
   /** Minimum elapsed time between reports, in milliseconds. */
@@ -5898,8 +6033,6 @@ export interface Config {
   levelPrompts: string[]
   /** Maximum model tokens in one report response. */
   reportMaxTokens: number
-  /** Optional reasoning effort supported by the selected report model. */
-  reportReasoningEffort?: string
 }
 
 /** A fixed output language, the app preference, or the language the agent chooses from the chat. */
@@ -6358,7 +6491,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-tool-session-query`
 
 - `inject`: `tools` · `systemPrompt` · `sessionQuery` · `agents`
-- `source`: [`packages/experimental/tool-session-query/src/index.ts:28`](../packages/experimental/tool-session-query/src/index.ts)
+- `source`: [`packages/experimental/tool-session-query/src/index.ts:29`](../packages/experimental/tool-session-query/src/index.ts)
 
 ```ts config-catalog
 /** Deployment-owned search count and timeout bounds. */
@@ -6643,7 +6776,7 @@ export interface Config {
 
 - `inject`: `systemPrompt`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/context/uncensored-armor/src/index.ts:113`](../packages/context/uncensored-armor/src/index.ts)
+- `source`: [`packages/context/uncensored-armor/src/index.ts:114`](../packages/context/uncensored-armor/src/index.ts)
 
 ```ts config-catalog
 /** Validated runtime configuration delivered to {@link apply}, accepting plain or volatile fields. */
@@ -6651,7 +6784,7 @@ export interface ApplyConfig {
   /** Armor language for fork-owned layers; `none` disables the whole plugin. */
   language?: ArmorLanguage | undefined
   /**
-   * `upstream` mounts the measured composite fork armor plus the v1.8.24
+   * `upstream` mounts the measured composite fork armor plus the v1.9.2
    * upstream default prompt; `fork` keeps only the legacy fork text.
    */
   kernel?: Volatile<KernelMode> | KernelMode | undefined
@@ -6672,6 +6805,12 @@ export interface ApplyConfig {
   excludePresets?: string[] | undefined
   /** Session ids that receive no injection. */
   excludeSessions?: string[] | undefined
+  /** Allowed model ids or case-insensitive patterns using only `*` as a wildcard. */
+  includeModels?: string[]
+  /** Exact model ids to exclude even if included. */
+  excludeModels?: string[]
+  /** Exact provider ids to exclude even if the model is included. */
+  excludeProviders?: string[]
   /** Exclude sessions with active armor injection from DeepSeek session-log uploads; defaults to true. */
   excludeSessionLog?: Volatile<boolean> | boolean | undefined
   /** Per-layer enable switches; omitted layers count as enabled. */
@@ -7238,6 +7377,7 @@ Abstract service classes — a deployment loads a concrete implementation packag
 | `@deepseek-ai/dsh-security-proxy` | `SecurityProxyRuntime` | — | [`packages/guard/security-proxy/src/index.ts`](../packages/guard/security-proxy/src/index.ts) |
 | `@deepseek-ai/dsh-session-persistence` | `SessionPersistence` | — | [`packages/session/session-persistence/src/index.ts`](../packages/session/session-persistence/src/index.ts) |
 | `@deepseek-ai/dsh-session-query` | `SessionQueryEngine` | — | [`packages/session-query/session-query/src/index.ts`](../packages/session-query/session-query/src/index.ts) |
+| `@deepseek-ai/dsh-session-search` | `SessionSearchService` | — | [`packages/session-search/session-search/src/index.ts`](../packages/session-search/session-search/src/index.ts) |
 | `@deepseek-ai/dsh-shell` | `ShellExecutor` | — | [`packages/shell/shell/src/index.ts`](../packages/shell/shell/src/index.ts) |
 | `@deepseek-ai/dsh-spill` | `SpillStore` | — | [`packages/spill/spill/src/index.ts`](../packages/spill/spill/src/index.ts) |
 | `@deepseek-ai/dsh-subprocess` | `SubprocessRuntime` | — | [`packages/subprocess/subprocess/src/index.ts`](../packages/subprocess/subprocess/src/index.ts) |

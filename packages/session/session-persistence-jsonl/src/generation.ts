@@ -10,7 +10,6 @@
 import { currentSessionMessageProjections } from '@deepseek-ai/dsh-session-format-catalog/message-projections'
 import { createHash, randomBytes } from 'node:crypto'
 import {
-  link as fsLink,
   lstat as fsLstat,
   open as fsOpen,
   readFile as fsReadFile,
@@ -219,7 +218,11 @@ const defaultFileSystem: GenerationFileSystem = {
   readdir: path => fsReaddir(path),
   stat: path => fsStat(path, { bigint: true }),
   lstat: path => fsLstat(path),
-  link: fsLink,
+  // The standalone verification worker reads generations without an installed native publisher.
+  async link(staged, destination) {
+    const { publishExclusive } = await import('@deepseek-ai/node-addon-system/publish')
+    await publishExclusive(staged, destination)
+  },
   rm: path => fsRm(path, { force: true }),
 }
 

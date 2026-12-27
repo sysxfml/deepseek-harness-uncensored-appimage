@@ -25,6 +25,8 @@ Every base-backed `dsh --profile` surface runs on `dsh-base`, so those surfaces 
 <a id="use-this-package"></a>
 ## Use this package
 
+The [Session search provider](../../session-search/session-search-sqlite/README.md) opens its local index on demand. Its `warmup` setting is off in this bundle. Model access still requires the optional search tools.
+
 You get the dsh core automatically: the shipped `web`, `headless`, `sdk`, and `acp` profiles already include it, and a custom profile names it as its first bundle. After that, everything works with no further configuration.
 
 ### A minimal custom profile
@@ -72,6 +74,8 @@ The bundle mounts [MCP resources](../../mcp/mcp-resources/README.md) once. Confi
 On macOS and Linux you get the bash shell tools; on Windows you get the PowerShell twins instead, so exactly one shell stack is available per machine. The safety behavior is identical on every platform. A Windows host that prefers the unconfined PowerShell executor can switch the shell rows in its profile patch — the switch must disable both PowerShell rows and re-enable both bash rows, otherwise the profile fails to load.
 
 ### Changing the defaults
+
+The base bundle supplies one [auxiliary model](../../llm/auxiliary-model/README.md) default and four independent task rows. These preferences remain available when the corresponding task plugin is disabled.
 
 To change what a profile built on this core provides — a different default model, a stricter permission mode, extra or fewer tools — edit your profile's `cordis.patch.yml` or add a later bundle. Each patch entry replaces the target's whole configuration, so restate every setting you want to keep. Keep the sandboxed filesystem provider as the single file-write path: adding the plain filesystem provider on top of it makes the profile fail to load.
 

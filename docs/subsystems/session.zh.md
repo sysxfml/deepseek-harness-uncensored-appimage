@@ -804,6 +804,13 @@ declare class Session implements SessionInterface {
       ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : []
     ): SessionEvent<T>;
   /**
+     * Read the latest canonical request header without opening a live Session.
+     * @param data - the read-only data for the requested Session.
+     * @returns a borrowed header, or null before the first recorded request.
+     * @throws The state evaluation error if the log cannot provide a valid header.
+     */
+  static readRequestHeader(data: ReadonlySessionData): Readonly<EpochHeader> | null;
+  /**
      * The {@link EpochHeader} in force after the log's last header event — the
      * header the NEXT request will be compared against — or undefined before
      * the first `request/header` snapshot. Read by evaluating
@@ -1231,14 +1238,14 @@ resolveAgent(sessionId: SessionId): Promise<ApiSessionAgentResult>
 @Remote('delete') delete(request: SessionDeleteRequest): Promise<SessionDeleteValue>
 
 /**
- * Search visible Session content without resuming an Agent. A non-owner
- * receives only the hits whose Session `allows()` admits; `hasMore`
- * describes the bounded result before that filtering.
- * @param request - literal message-content query.
- * @param signal - cancellation for list and search reads.
- * @returns authorized bounded Session search results.
+ * Stream ranked Session search hits as the index finds them, without resuming an Agent. A
+ * non-owner receives only the hits whose Session `allows()` admits; `hasMore` describes the
+ * bounded result before that filtering.
+ * @param request - search text, archived-Session choice, and follow-up `expanded`, `seen`, and `continuation` options.
+ * @param signal - cancellation owned by the Remote stream carrier.
+ * @returns authorized `matches` batches followed by one `done` frame.
  */
-@Remote('search') async search(request: SessionSearchRequest, signal: AbortSignal): Promise<SessionSearchValue>
+@Remote({ mode: 'stream' }) async *searchStream(request: SessionSearchStreamRequest, signal: AbortSignal): AsyncIterable<SessionSearchFrame>
 
 /**
  * Create one ordinary Session for a new conversation, reusing the named blank Session while it is reusable.
@@ -1394,7 +1401,7 @@ resolveAgent(sessionId: SessionId): Promise<ApiSessionAgentResult>
 @Remote({ mode: 'stream' }) async *control(signal: AbortSignal): AsyncIterable<SessionControlFrame>
 ```
 
-Types: [SessionAsideRequest](../../packages/api/session-controller/README.zh.md) · [SessionAsideResetRequest](../../packages/api/session-controller/README.zh.md) · [SessionDeleteRequest](../../packages/api/session-controller/README.zh.md) · [SessionDeleteValue](../../packages/api/session-controller/README.zh.md) · [SessionId](core.zh.md) · [SessionPredictionRequest](../../packages/api/session-controller/README.zh.md) · [SessionPredictionValue](../../packages/api/session-controller/README.zh.md) · [SessionSearchRequest](session-query.zh.md)
+Types: [SessionAsideRequest](../../packages/api/session-controller/README.zh.md) · [SessionAsideResetRequest](../../packages/api/session-controller/README.zh.md) · [SessionDeleteRequest](../../packages/api/session-controller/README.zh.md) · [SessionDeleteValue](../../packages/api/session-controller/README.zh.md) · [SessionId](core.zh.md) · [SessionPredictionRequest](../../packages/api/session-controller/README.zh.md) · [SessionPredictionValue](../../packages/api/session-controller/README.zh.md)
 
 Source: [`packages/api/session-controller/src/index.ts`](../../packages/api/session-controller/src/index.ts)
 
@@ -1839,6 +1846,28 @@ Source: [`packages/core/session/src/index.ts`](../../packages/core/session/src/i
 <a id="timeline-events"></a>
 
 ### `timeline/*` events
+
+<a id="timelineinstallation--emit"></a>
+
+#### `timeline/installation` — emit
+
+Collect the Timeline installations that can manage one Agent; the nearest one in the Agent's scope chain owns its planning tools. Each installation answers with its own record. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): an installation in a preset or Agent scope answers only for Agents in that scope.
+
+```ts cordis-catalog
+/**
+ * Collect the Timeline installations that can manage one Agent; the
+ * nearest one in the Agent's scope chain owns its planning tools. Each
+ * installation answers with its own record.
+ * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): an installation in a preset or Agent scope answers only for Agents in that scope.
+ * @param installations - receives each answering installation's record.
+ * @mode emit
+ */
+'timeline/installation'(this: Scoped<Agent>, installations: TimelineInstallation[]): void
+```
+
+Types: [Agent](core.zh.md) · [Scoped](scope.zh.md)
+
+Source: [`packages/experimental/timeline/src/delegation.ts`](../../packages/experimental/timeline/src/delegation.ts)
 
 <a id="timelinepriority--emit"></a>
 

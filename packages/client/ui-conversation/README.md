@@ -78,6 +78,8 @@ The existing semantic `DraftSnapshot` retains quote text and clipboard-coordinat
 <a id="shell-and-standard-props"></a>
 ## Shell and standard props
 
+On short touch screens the keyboard takes priority over the welcome title. When less than 170 CSS pixels remain, focusing the composer temporarily hides the conversation header. Dismissing the keyboard restores the full layout without remounting the editor.
+
 <a id="end-reserve"></a>
 
 The main conversation can reserve space at the end of the transcript for the [Session panel](../ui-session-panel/README.md). When both still fit, the transcript and composer move together and retain their widths. The width handles follow the transcript. On a narrow screen the panel opens as an overlay.
@@ -104,7 +106,7 @@ The Session API owns `conversationContinuation`, shared by Host admission and br
 
 The composer exposes `retry(failureSeq)` for failed-generation recovery. The input bar reads `conversationContinuation` and `inbox` through the standard `useProjection` prop. User-facing text calls the action Continue generating.
 
-The composer uses the shared [text-input focus policy](../ui-primitives/README.md#use-this-package) on mount, Session switching, and unlock. Identified phones and tablets require tapping the input; desktop devices retain automatic focus. On these mobile devices, a submission that empties the focused draft moves focus to the non-text composer card, dismissing the keyboard while retaining its navigation position. Rejected submissions, retained newer draft text, and another control already holding focus preserve focus. The [Lexical patch](../../../patches/lexical@0.49.0.patch) keeps caret scrolling in the same coordinate system as DOM geometry when a mobile keyboard pans the page.
+The composer uses the shared [text-input focus policy](../ui-primitives/README.md#use-this-package) on mount, Session switching, and unlock. On a short landscape touch viewport, the focused first-message composer makes room for the sidebar button. Identified phones and tablets require tapping the input; desktop devices retain automatic focus. On these mobile devices, a submission that empties the focused draft moves focus to the non-text composer card, dismissing the keyboard while retaining its navigation position. Rejected submissions, retained newer draft text, and another control already holding focus preserve focus. The [Lexical patch](../../../patches/lexical@0.49.0.patch) keeps caret scrolling in the same coordinate system as DOM geometry when a mobile keyboard pans the page.
 
 The context-occupancy button shows a ring and percentage below the input card, after the Session statistics. Clicking it opens the token breakdown in a CSS-anchored panel bounded by the layout viewport, including when no statistics are shown; the button stays hidden until context usage and capacity are available. Browser zoom and panning move the panel with the page, so it may extend beyond the visual viewport. Outside the Hero, that row keeps one reading's height while it is empty, so statistics and context usage arriving later do not change the composer's height; the Hero shows no empty row.
 
@@ -215,6 +217,8 @@ The selector must be a pure function of the owner currency. Its non-null return 
 `InputActions.captureInsertion()` captures the draft selection and revision; `insertText(text, span)` inserts one undoable plain-text edit only while that revision is current and the editor permits editing. Asynchronous consumers retain rejected results for user action.
 
 `conversation.input.activity` hosts one control between the model selector and Send. Its `onActiveChange` callback expands that control across the toolbar and hides ordinary accessory controls and the context meter while preserving the editor and submit action. Closing the activity restores those controls with context details closed. The empty hero dock remains collapsed when it has no content. Composer statistics wrap at the dock level as space narrows, so related readings can stay together. The occupant releases expansion on unmount and owns any activity-specific feedback.
+
+`conversation.input.shortcuts` hosts independent actions below the main composer for a selected session. The default bar shows Quick ask, Side chat and Goal in registration order and passes `locked`. Embedded conversations, subagents and pages without prompt access omit this row. Each entry owns its dialog, draft and submission without taking over the main text or attachments.
 
 Session title context gestures use the shared [context menu](../ui-context-menu/README.md) with the clicked breadcrumb’s Session. The reusable image gallery receives `getTriggerProps` from its Factory’s injected `useContextMenu` hook.
 

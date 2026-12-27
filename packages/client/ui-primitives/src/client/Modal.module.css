@@ -31,6 +31,8 @@
 
 /* Dialogs use the prominent elevation on the secondary layer. */
 .dialog {
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
   box-sizing: border-box;
   position: relative;
   z-index: 1;
@@ -163,4 +165,73 @@
   justify-content: flex-end;
   gap: 8px;
   padding: 0 24px;
+}
+
+@media (max-height: 380px) {
+  .root:has(> [data-compact-height]) {
+    padding: max(6px, var(--dsh-frame-overlay-top, 6px)) 12px 6px;
+  }
+
+  .dialog[data-compact-height] {
+    gap: 8px;
+    padding-bottom: 8px;
+  }
+
+  [data-compact-height] .header { padding: 6px 10px 2px 16px; }
+  [data-compact-height] .description { display: none; }
+  [data-compact-height] .body { margin-top: 4px; padding-inline: 16px; }
+  [data-compact-height] .footer { padding-inline: 16px; flex-wrap: wrap; }
+}
+
+/* A landscape keyboard can leave less height than a pinned footer and the active field need. */
+@media (pointer: coarse) and (max-height: 220px) {
+  .root:has(> .dialog > .content) {
+    padding: max(4px, var(--dsh-frame-overlay-top, 4px)) 12px 4px;
+  }
+
+  .dialog:has(> .content) {
+    gap: 12px;
+    padding-bottom: 12px;
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dialog > .content,
+  .dialog > .footer {
+    flex: none;
+  }
+
+  .dialog > .content {
+    overflow: visible;
+  }
+
+  .dialog > .footer {
+    flex-wrap: wrap;
+  }
+
+  .header {
+    padding-block: 8px;
+  }
+
+  .body {
+    margin-top: 8px;
+  }
+}
+
+/* With a landscape phone keyboard, keep the commit button above the fields. */
+@media (max-height: 184px) and (min-width: 460px) {
+  .dialog[data-compact-height] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 6px 14px;
+  }
+
+  .dialog[data-compact-height] > .content { display: contents; }
+  [data-compact-height] .header { grid-area: 1 / 1; padding: 0; }
+  [data-compact-height] .close { display: none; }
+  [data-compact-height] .footer { grid-area: 1 / 2; padding: 0; }
+  [data-compact-height] .body { grid-area: 2 / 1 / 3 / -1; padding: 0; margin: 0; }
 }

@@ -14,7 +14,8 @@ import {
   sessionFormatCatalog,
 } from '@deepseek-ai/dsh-session-format-catalog'
 import { readdirSync, type Dirent } from 'node:fs'
-import { open, mkdir, readdir, realpath, link, rm, stat, truncate } from 'node:fs/promises'
+import { open, mkdir, readdir, realpath, rm, stat, truncate } from 'node:fs/promises'
+import { publishExclusive } from '@deepseek-ai/node-addon-system/publish'
 import { dirname, join, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { scheduler } from 'node:timers/promises'
@@ -45,7 +46,7 @@ import {
 import {
   compressZstdFrame, createZstdFrameDecoder, decompressZstdFrame, decompressZstdPrefix, scanZstdFrames,
 } from './zstd.ts'
-import { ensureDurableDirectoryWin32, publishNewFileWin32 } from './win32.ts'
+import { DURABLE_MKDIR_STAGING_PREFIX, ensureDurableDirectoryWin32, publishNewFileWin32 } from './win32.ts'
 import { verifyCurrentGenerationInWorker } from './migration-verifier.ts'
 import { prepareCatalogFacts } from './catalog-migration.ts'
 import {
@@ -251,6 +252,20 @@ function isENOENT(error: unknown): boolean {
   return (error as NodeJS.ErrnoException | null)?.code === 'ENOENT'
 }
 
+/** A directory may disappear after its parent was read. Cancellation and other I/O failures still propagate. */
+async function readDirectoryIfPresent(path: string, signal?: AbortSignal): Promise<Dirent[]> {
+  signal?.throwIfAborted()
+  let entries: Dirent[]
+  try {
+    entries = await readdir(path, { withFileTypes: true })
+  } catch (error: unknown) {
+    if (!isENOENT(error)) throw error
+    entries = []
+  }
+  signal?.throwIfAborted()
+  return entries
+}
+
 /**
  * Select the numerically highest canonical generation of one encoding in a Session directory.
  * @param dir - the Session directory.
@@ -377,8 +392,16 @@ export class JsonlSessionPersistence extends SessionPersistence {
   /** One joinable decode/migration operation per selected historical Session file revision. */
   private readonly migrationPreparations = new Map<SessionId, MigrationPreparation>()
 
-  constructor(ctx: Context, public config: ResolvedConfig, private readonly tracker = new JsonlBackendTracker(name)) {
-    super(ctx)
+  /**
+   * @param ctx - context used for scoped diagnostics and filesystem reads.
+   * @param config - JSONL root, physical encoding, and listing concurrency.
+   * @param tracker - handle bookkeeping; omitted creates bookkeeping for legacy reads.
+   */
+  constructor(ctx: Context, public config: ResolvedConfig,
+    private readonly tracker = new JsonlBackendTracker('session-persistence-jsonl')) {
+    // Resolve once so later process.cwd() changes cannot split one backend across roots.
+    const root = resolve(config.root)
+    super(ctx, { kind: 'jsonl', root })
     /* v8 ignore next 5 -- generated catalog and Session source share one build-time version owner. */
     if (sessionFormatCatalog.currentVersion !== SESSION_FORMAT_VERSION) {
       throw new Error(
@@ -386,8 +409,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
         + `does not match Session v${SESSION_FORMAT_VERSION}`,
       )
     }
-    // Resolve once so later process.cwd() changes cannot split one backend across roots.
-    this.root = resolve(config.root)
+    this.root = root
     this.compression = config.compression ?? DEFAULT_COMPRESSION
     this.listLimit = pLimit(config.listConcurrency ?? DEFAULT_LIST_CONCURRENCY)
     this.generationFormat = {
@@ -643,6 +665,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
       }, (id) => {
         this.deleted.add(id)
         this.coldLogMemo.delete(id)
+        this.notifyFlushed(id)
         try { this.ctx.emit('session-persistence/deleted', id) }
         catch (error) { this.ctx.logger.warn('session-persistence: deletion observer failed', error) }
       }, policy)
@@ -769,13 +792,9 @@ export class JsonlSessionPersistence extends SessionPersistence {
       return this.waitForPreparation(id, preparation, signal)
     }
     if (selected.sourceVersion > SESSION_FORMAT_VERSION) {
-      const header = await this.readGenerationHeader(selected, id, signal)
-      if (header === undefined) throw new SessionPersistenceNotFoundError(id)
-      /* v8 ignore next -- readGenerationHeader rejects every future version. */
-      throw new SessionFormatUnsupportedError(
-        `${sessionFormatVersionRefusal(id, selected.sourceVersion)} (raw log: ${selected.sourcePath})`,
-        { kind: 'jsonl', path: selected.sourcePath },
-      )
+      // A future generation always rejects during header validation unless its file disappeared.
+      await this.readGenerationHeader(selected, id, signal)
+      throw new SessionPersistenceNotFoundError(id)
     }
     const probe = fileRevision(await stat(selected.sourcePath, { bigint: true }))
     const memoized = this.coldLogMemo.get(id)
@@ -928,6 +947,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
       revision: fileRevision(identity),
     }
     this.memoizeStoredLog(id, published)
+    this.notifyFlushed(id)
     return published
   }
 
@@ -1085,6 +1105,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
       await this.materialize(header, inheritedEventCount, events)
       this.tracker.materialized(header.id)
     }
+    this.notifyFlushed(header.id)
   }
 
   /**
@@ -1097,6 +1118,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
     await this.ensureRootEncoding()
     await this.materialize(header, inheritedEventCount, [])
     this.tracker.materialized(header.id)
+    this.notifyFlushed(header.id)
   }
 
   /**
@@ -1498,12 +1520,10 @@ export class JsonlSessionPersistence extends SessionPersistence {
     await this.syncDirPosix(project)
     await this.rejectExistingLog(finalPath, id)
     const tmp = await this.writeSyncedTempFile(finalPath, content)
-    // Publish via link()+unlink(), NOT rename(): link fails with EEXIST if the
-    // final path already exists, so two processes materializing the same id
-    // concurrently cannot clobber each other. rename() would silently overwrite.
+    // A competing writer of the same id must receive EEXIST before any bytes become visible.
     let linked = false
     try {
-      await link(tmp, finalPath)
+      await publishExclusive(tmp, finalPath)
       linked = true
     } finally {
       // Remove an unpublished temp on failure. After publication, defer cleanup
@@ -1511,17 +1531,15 @@ export class JsonlSessionPersistence extends SessionPersistence {
       /* v8 ignore next -- link failure is the TOCTOU/IO race guarded above; not reachable in test */
       if (!linked) await rm(tmp, { force: true })
     }
-    // link() succeeded — the log is published. fsync the directory so the new
-    // entry survives a power loss: the new link is not crash-durable until the
-    // parent directory's metadata is synced.
+    // Persist the new name before cleaning up any remaining staging link.
     await this.syncDirPosix(dir)
     // Best-effort temp cleanup: the log is already published and durable, so a
     // failure to remove the redundant temp hard link must NOT reject the
     // append. Swallow only the rm failure; nothing else of consequence runs here.
     try {
       await rm(tmp, { force: true })
-    } catch {
-      /* v8 ignore next -- redundant temp link; publish already durable, rm failure is an unreachable IO edge */
+    } catch (_cleanupError) {
+      // The durable log no longer depends on its temporary link.
     }
   }
   /* v8 ignore stop */
@@ -1739,15 +1757,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
     dir: string,
     signal?: AbortSignal,
   ): Promise<ResolvedJsonlGeneration | undefined> {
-    signal?.throwIfAborted()
-    let entries: Dirent[]
-    try {
-      entries = await readdir(dir, { withFileTypes: true })
-    } catch (error: unknown) {
-      if (isENOENT(error)) return undefined
-      throw error
-    }
-    signal?.throwIfAborted()
+    const entries = await readDirectoryIfPresent(dir, signal)
     const incompatible = latestGeneration(dir, entries, this.oppositeCompression())
     if (incompatible !== undefined) throw this.encodingMismatch(incompatible.path)
     const latest = latestGeneration(dir, entries, this.compression)
@@ -1858,26 +1868,18 @@ export class JsonlSessionPersistence extends SessionPersistence {
     }
   }
 
-  /** The human-readable project directories under the configured root. */
+  /** Only the root reserves the staging prefix. A Session id can start with the same text. */
   private async listProjectDirs(signal?: AbortSignal): Promise<string[]> {
-    try {
-      signal?.throwIfAborted()
-      const entries = await readdir(this.root, { withFileTypes: true })
-      signal?.throwIfAborted()
-      return entries.filter(e => e.isDirectory() && !DELETION_DIRECTORIES.some(name => name === e.name))
-        .map(e => join(this.root, e.name))
-    } catch (error) {
-      // Only an absent root means no sessions; rethrow every other I/O failure.
-      if (isENOENT(error)) return []
-      throw error
-    }
+    const entries = await readDirectoryIfPresent(this.root, signal)
+    return entries
+      .filter(e => e.isDirectory() && !e.name.startsWith(DURABLE_MKDIR_STAGING_PREFIX)
+        && !DELETION_DIRECTORIES.some(name => name === e.name))
+      .map(e => join(this.root, e.name))
   }
 
   /** List session-owned directories and reject the obsolete flat-file layout. */
   private async listSessionDirs(project: string, signal?: AbortSignal): Promise<string[]> {
-    signal?.throwIfAborted()
-    const entries = await readdir(project, { withFileTypes: true })
-    signal?.throwIfAborted()
+    const entries = await readDirectoryIfPresent(project, signal)
     const legacy = entries.find(entry =>
       entry.isFile() && (entry.name.endsWith('.jsonl') || entry.name.endsWith('.jsonl.zstd')))
     if (legacy !== undefined) throw this.legacyLayout(join(project, legacy.name))
@@ -1945,13 +1947,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
 
   /** Return the highest canonical generation encoded with the other configured suffix. */
   private async findOppositeGenerationInDirectory(dir: string): Promise<string | undefined> {
-    let entries: Dirent[]
-    try {
-      entries = await readdir(dir, { withFileTypes: true })
-    } catch (error: unknown) {
-      if (isENOENT(error)) return undefined
-      throw error
-    }
+    const entries = await readDirectoryIfPresent(dir)
     return latestGeneration(dir, entries, this.oppositeCompression())?.path
   }
 
@@ -2042,11 +2038,14 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   // Keep this generator synchronous so thenable disposers are registered as functions, not awaited.
   ctx.effect(function* () {
     const tracker = new JsonlBackendTracker(name)
+    let persistence: JsonlSessionPersistence | undefined
+    // Disposers run in reverse: the service, then handles, whose final writes may notify, then this drain.
+    yield () => { persistence?.drainFlushed() }
     yield tracker.install(ctx)
     service = ctx.plugin({
       name: 'session-persistence-jsonl-service',
       apply(serviceCtx: Context) {
-        new JsonlSessionPersistence(serviceCtx, resolved, tracker)
+        persistence = new JsonlSessionPersistence(serviceCtx, resolved, tracker)
       },
     })
     yield service.dispose

@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write apps/android/README.md
+/:
+  en: 4864060114e34e85
+  zh: 864a2e33d6061baf
+/dshu-for-android:
+  en: f5c23059c9bbcbd3
+  zh: 5d401fb10b666824
+/dshu-for-android/use-the-app:
+  en: f22fed038d7d5b13
+  zh: b2cb5d4942111d5b
+/dshu-for-android/storage-and-updates:
+  en: 4a312a32e0b50958
+  zh: 5ed0ca28b236c1d2
+/dshu-for-android/storage-and-updates/projects-and-conversations:
+  en: e6c41f9a314beb02
+  zh: ed8bdacc1ad4b1b8
+/dshu-for-android/storage-and-updates/fedora-system:
+  en: d674c6852586cf1c
+  zh: 135ba3dc078eeabe
+/dshu-for-android/build-and-verify:
+  en: c39703c234a7db9f
+  zh: ed7a91d21bfede51
+/dshu-for-android/limitations:
+  en: 29edcfce06ca41bc
+  zh: 914cf99708260b9a

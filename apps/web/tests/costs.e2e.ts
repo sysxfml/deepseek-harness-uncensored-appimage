@@ -1,12 +1,121 @@
-/** Real owner session billing in the composer dock, quick-question attribution, and hidden full-cost panel for this release. */
+/** The owner sees the same session and quick-question charges in the dock, tab and account dialog. */
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
-import { expect, it, onTestFailed, onTestFinished } from 'vitest'
+import { expect, it, onTestFailed, onTestFinished, vi } from 'vitest'
 import { createUserMessage, createMessage } from '@deepseek-ai/dsh-llm'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import { launchWebScaffold, watchConsole } from './scaffold.ts'
 import { ZH_BROWSER_LOCALE, connectFreshWorkspaceZh, saveFailureShot } from './support.ts'
 
-it('reports live session and quick-question billing in the composer dock while keeping the cost panel hidden', async () => {
+it('moves both range handles across a ten-thousand-request ledger without mounting the full list', async () => {
+  const scaffold = await launchWebScaffold({
+    firstUse: true, extraOverlayPath: fileURLToPath(new URL('./pin-browse-picker.overlay.yml', import.meta.url)),
+  })
+  onTestFinished(() => scaffold.close())
+  const watch = vi.spyOn(scaffold.ctx.spendLimit, 'watch')
+  const histories = vi.spyOn(scaffold.ctx.spendLimit, 'windowHistory')
+  onTestFinished(() => { watch.mockRestore() })
+  onTestFinished(() => { histories.mockRestore() })
+  const sessionId = SessionId('billing-window-sample')
+  const now = Date.now()
+  const requests = Array.from({ length: 10_000 }, (_, seq) => ({
+    seq, time: now - (10_000 - seq) * 30_000, turn: 1 + Math.floor(seq / 3), step: 1 + seq % 3, kind: 'answer' as const,
+    provider: 'deepseek-official', model: 'deepseek-flash', input: 100, output: 20, cacheRead: 50, cacheWrite: 0,
+    firstTokenMs: 75, durationMs: 800, searches: 0, cost: 170,
+    parts: { input: 100, output: 60, cacheRead: 10, cacheWrite: 0, search: 0 },
+  }))
+  const pages = vi.spyOn(scaffold.ctx.spendLimit, 'costPage').mockImplementation((cursor) => {
+    const offset = cursor?.offset ?? 0
+    const next = offset + 500
+    return Promise.resolve({
+      series: [{ sessionId, billingId: sessionId, requests: requests.slice(offset, next) }],
+      unavailable: [], next: next < requests.length ? { sessionId, offset: next } : null,
+    })
+  })
+  onTestFinished(() => { pages.mockRestore() })
+  const browser = await chromium.launch()
+  onTestFinished(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US', reducedMotion: 'reduce' })
+  const tripwire = watchConsole(page)
+  onTestFailed(() => saveFailureShot(page, 'cost-range'))
+  await page.goto(scaffold.authenticatedUrl)
+  await page.getByRole('button', { name: 'Account menu', exact: true }).click()
+  const start = Date.now()
+  await page.getByRole('menuitem', { name: 'Costs', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Costs' })
+  const stream = dialog.getByRole('region', { name: 'Billing stream', exact: true })
+  const all = stream.getByText(/^Requests shown below: \d+ of 10000$/u)
+  await all.waitFor()
+  const loaded = Date.now() - start
+  await dialog.getByRole('group', { name: 'Time range' }).getByRole('button', { name: 'All', exact: true }).click()
+  const quota = dialog.locator('[data-widget-id="quota-usage"]')
+  const summary = dialog.locator('[data-widget-id="reserved-settled"]')
+  const period = summary.getByRole('button', { name: 'Reserved and settled', exact: true })
+  const streamTop = await stream.evaluate(node => node.getBoundingClientRect().top)
+  const rows = stream.locator('[data-kind="row"]')
+  const expectLatestVisible = async () => {
+    await expect.poll(() => rows.last().evaluate((node) => {
+      const row = node.getBoundingClientRect()
+      return row.height > 0 && row.bottom <= innerHeight &&
+        node.contains(document.elementFromPoint(row.left + row.width / 2, row.top + row.height / 2))
+    })).toBe(true)
+  }
+  await quota.getByRole('button', { name: /^1 hour/u }).click()
+  await expect.poll(() => period.getAttribute('value')).toBe('1h')
+  await period.click()
+  await page.getByRole('menuitem', { name: '5 hours', exact: true }).click()
+  await expect.poll(() => quota.getByRole('button', { name: /^5 hours/u }).getAttribute('aria-pressed')).toBe('true')
+  await expect.poll(() => histories.mock.calls.at(-1)?.[0]).toBe('5h')
+  const historyReads = histories.mock.calls.length
+  await summary.scrollIntoViewIfNeeded()
+  expect(await stream.evaluate(node => node.getBoundingClientRect().top)).toBeCloseTo(streamTop, 0)
+  expect(await summary.evaluate(node => node.getBoundingClientRect().bottom <= innerHeight)).toBe(true)
+  await expectLatestVisible()
+  if (process.env['DSH_COST_SCREENSHOTS']) {
+    await page.screenshot({ path: `${process.env['DSH_COST_SCREENSHOTS']}/selected-period.png`, animations: 'disabled' })
+  }
+  await stream.getByRole('button', { name: 'Requests', exact: true }).click()
+  await rows.first().waitFor()
+  expect(await rows.count()).toBeLessThan(100)
+  const reads = pages.mock.calls.length
+  const from = dialog.getByRole('slider', { name: 'Start of range' })
+  const to = dialog.getByRole('slider', { name: 'End of range' })
+  await from.press('PageUp')
+  await all.waitFor({ state: 'hidden' })
+  expect(await from.inputValue()).toBe('10')
+  await to.press('PageDown')
+  expect(await to.inputValue()).toBe('90')
+  const track = await from.boundingBox()
+  if (!track) throw new Error('Time range is missing')
+  const y = track.y + track.height / 2
+  await page.mouse.move(track.x + track.width / 2, y)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(track.x + track.width * .55, y, { steps: 12 })
+  } finally {
+    await page.mouse.up()
+  }
+  await expect.poll(async () => Number(await from.inputValue())).toBeGreaterThan(10)
+  expect(Number(await to.inputValue()) - Number(await from.inputValue())).toBe(80)
+  await from.press('Home')
+  await to.press('End')
+  await all.waitFor()
+  await expectLatestVisible()
+  expect(pages.mock.calls.length).toBe(reads)
+  expect(histories.mock.calls.length).toBe(historyReads)
+  expect(tripwire.pageErrors).toEqual([])
+  if (process.env['DSH_COST_SCREENSHOTS']) {
+    console.log('Billing view measurements', { loaded, reads, rendered: await rows.count() })
+    await page.screenshot({ path: `${process.env['DSH_COST_SCREENSHOTS']}/history.png`, animations: 'disabled' })
+  }
+  const activeWatches = () => watch.mock.calls.filter(([signal]) => !signal.aborted).length
+  expect(activeWatches()).toBe(1)
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  await expect.poll(activeWatches).toBe(0)
+})
+
+it('updates the owner cost stream and includes quick questions in the parent bill', async () => {
   const scaffold = await launchWebScaffold({
     extraOverlayPath: ['default-model.overlay.yml', 'pin-browse-picker.overlay.yml'].map(path => fileURLToPath(new URL(path, import.meta.url))),
   })
@@ -40,12 +149,14 @@ it('reports live session and quick-question billing in the composer dock while k
   }
   await append(1)
   await page.getByText('Receipt ready.').first().waitFor()
-  // The standalone conversation cost tab and account cost dialog stay hidden in this release.
-  expect(await page.getByRole('tab', { name: '费用', exact: true }).count()).toBe(0)
-
   const dock = page.locator('[data-composer-dock]').first()
   await dock.getByRole('button', { name: /￥0\.04/u }).waitFor()
+  await page.getByRole('tab', { name: '费用', exact: true }).click()
+  const stream = page.getByRole('region', { name: '计费流', exact: true })
+  await stream.getByText('下方明细已筛选 1 / 1 条', { exact: true }).waitFor()
   await append(2)
+  await stream.getByText('下方明细已筛选 2 / 2 条', { exact: true }).waitFor({ timeout: 1000 })
+  await page.getByRole('tab', { name: '对话', exact: true }).click()
   await dock.getByRole('button', { name: /￥0\.08/u }).waitFor()
   await append(3, 'no-price')
   await dock.getByRole('button', { name: /≥ ￥0\.08/u }).waitFor()
@@ -64,8 +175,20 @@ it('reports live session and quick-question billing in the composer dock while k
 
   await page.getByRole('button', { name: '账号菜单', exact: true }).click()
   await page.getByRole('menuitem', { name: '设置', exact: false }).first().waitFor()
-  expect(await page.getByRole('menuitem', { name: '费用', exact: true }).count()).toBe(0)
+  await page.getByRole('menuitem', { name: '费用', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '费用' })
+  const widgets = dialog.getByRole('region', { name: '费用组件' })
+  const accountStream = dialog.getByRole('region', { name: '计费流', exact: true })
+  await accountStream.getByText('下方明细已筛选 4 / 4 条', { exact: true }).waitFor()
+  expect((await widgets.boundingBox())!.x).toBeLessThan((await accountStream.boundingBox())!.x)
+  await accountStream.getByRole('button', { name: '逐请求' }).click()
+  await accountStream.getByRole('button', { name: '仅看未定价' }).click()
+  await accountStream.getByText('下方明细已筛选 1 / 4 条', { exact: true }).waitFor()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(async () => (await widgets.boundingBox())!.y < (await accountStream.boundingBox())!.y).toBe(true)
+  expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
   await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
 
   await page.setViewportSize({ width: 608, height: 900 })
   const geometry = () => dock.evaluate((element) => {

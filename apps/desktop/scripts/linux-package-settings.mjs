@@ -1,5 +1,8 @@
 /** Resolve Linux packaging worker concurrency and installer formats. */
 
+/** FPM uses this product filename in the sandbox helper's absolute launch path. */
+export const LINUX_ARM64_DIRECTORY = 'DeepSeekHarnessUncensored'
+
 /** Full installer format list each Linux architecture publishes before workflow narrowing. */
 const ARCH_FORMATS = {
   x64: ['deb', 'rpm', 'AppImage', 'tar.gz'],

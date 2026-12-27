@@ -19,7 +19,10 @@
   zh: 88f9265d298762c7
 /configure-models/select-a-model:
   en: e92ca9bb46f87505
-  zh: f392a3c5ad1fea89
+  zh: 652c731b681e441c
+/configure-models/select-a-model/auxiliary-models:
+  en: 0822ef0ec80bc7f4
+  zh: c7ad5ed189b33331
 /configure-models/advanced-configuration:
   en: 217be2655684ec9f
   zh: 50bb9ce264c545f3
@@ -39,5 +42,5 @@
   en: 0b73233f039e4818
   zh: d377cca36fdc812f
 /configure-models/troubleshooting:
-  en: 7a48216d612882de
-  zh: dd6175b9f066e93f
+  en: 0d2333cb582b9d69
+  zh: eafa57c53b282957

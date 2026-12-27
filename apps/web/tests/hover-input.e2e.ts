@@ -4,7 +4,42 @@ import { chromium, type Locator } from 'playwright'
 import { expect, it, onTestFailed, onTestFinished } from 'vitest'
 import { launchWebScaffold, seedSession, watchConsole } from './scaffold.ts'
 import { createChatScrollFixture } from './chat-scroll-fixture.ts'
-import { connectFreshWorkspace, saveFailureShot } from './support.ts'
+import { connectFreshWorkspace, revealNavigationDrawer, saveFailureShot } from './support.ts'
+
+it('keeps the active field and dialog actions reachable above a landscape phone keyboard', async () => {
+  const scaffold = await launchWebScaffold()
+  onTestFinished(() => scaffold.close())
+  const workspace = await scaffold.ctx.workspaceRegistry.create(scaffold.workspaceCwd, 'Phone')
+  const browser = await chromium.launch()
+  onTestFinished(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true, locale: 'en-US' })
+  onTestFailed(() => saveFailureShot(page, 'landscape-modal'))
+  await page.goto(scaffold.authenticatedUrl)
+  await revealNavigationDrawer(page, 'en')
+  await page.getByRole('button', { name: 'Workspace actions for Phone', exact: true }).tap()
+  await page.getByRole('menuitem', { name: 'Rename', exact: true }).tap()
+  const dialog = page.getByRole('dialog', { name: 'Rename workspace' })
+  const input = dialog.getByLabel('Workspace name')
+  await input.fill('Phone draft')
+  await page.setViewportSize({ width: 746, height: 108 })
+  await expect.poll(() => dialog.evaluate(element =>
+    getComputedStyle(element).overflowY === 'auto' && element.scrollHeight > element.clientHeight,
+  )).toBe(true)
+  const reachable = (target: Locator) => target.evaluate((element) => {
+    element.scrollIntoView({ block: 'nearest' })
+    const rect = element.getBoundingClientRect()
+    return rect.top >= 0 && rect.bottom <= window.innerHeight
+      && element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+  })
+  await expect.poll(() => reachable(input)).toBe(true)
+  expect(await input.inputValue()).toBe('Phone draft')
+  expect(await input.evaluate(field => field === document.activeElement)).toBe(true)
+  const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true })
+  await expect.poll(() => reachable(cancel)).toBe(true)
+  await cancel.tap()
+  await dialog.waitFor({ state: 'hidden' })
+  expect(workspace.title).toBe('Phone')
+})
 
 it.each([false, true])('shows the new-session shortcut on keyboard focus with touch=%s', async (hasTouch) => {
   const scaffold = await launchWebScaffold()
@@ -62,7 +97,7 @@ it.each([false, true])('keeps workspace and archived search actions reachable wi
   }
   const openFixture = async () => {
     await activate(page.getByRole('button', { name: 'Search sessions', exact: true }))
-    await page.getByRole('textbox', { name: 'Search session names', exact: true }).fill(fixture.markers.user(1))
+    await page.getByRole('textbox', { name: 'Search sessions', exact: true }).fill(fixture.markers.user(1))
     await activate(page.getByRole('tree', { name: 'Search results' }).getByRole('treeitem'))
     await expect.poll(() => row.getAttribute('aria-selected')).toBe('true')
   }
@@ -132,7 +167,7 @@ it.each([false, true])('keeps workspace and archived search actions reachable wi
   await activate(page.getByRole('button', { name: 'View options', exact: true }))
   await activate(page.getByRole('menuitem', { name: 'All conversations (show archived)', exact: true }))
   await activate(page.getByRole('button', { name: 'Search sessions', exact: true }))
-  await page.getByRole('textbox', { name: 'Search session names', exact: true }).fill(fixture.markers.user(1))
+  await page.getByRole('textbox', { name: 'Search sessions', exact: true }).fill(fixture.markers.user(1))
   const result = page.getByRole('tree', { name: 'Search results' }).getByRole('treeitem')
   await result.waitFor()
   const restore = result.getByRole('button', { name: 'Unarchive session', exact: true, includeHidden: true })
@@ -163,7 +198,7 @@ it.each([false, true])('keeps actions and focus usable with touch=%s across layo
   expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(!hasTouch)
 
   await page.getByRole('button', { name: 'Search sessions' }).click()
-  await page.getByRole('textbox', { name: 'Search session names', exact: true }).fill(fixture.markers.user(1))
+  await page.getByRole('textbox', { name: 'Search sessions', exact: true }).fill(fixture.markers.user(1))
   const result = page.getByRole('tree', { name: 'Search results' }).getByRole('treeitem')
   await expect.poll(() => result.count()).toBe(1)
   await result.click()

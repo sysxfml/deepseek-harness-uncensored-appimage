@@ -153,6 +153,8 @@ Welcome 加载共享 Toast 的配色和阴影变量，挂载在 body 下的通�
 
 ## 安装归属
 
+arm64 Debian 包使用 `/opt/DeepSeekHarnessUncensored` 以兼容 Chromium 沙箱。自定义快捷方式和脚本的处理见 [arm64 升级指南](../../docs/upgrade-guide/v0.3.0-rc.5/linux-arm64-install-directory/guide.zh.md)。
+
 Electron 拥有 `$DSH_HOME/profiles/desktop`。其 `dependencies` 包含 pnpm 安装的包；`dsh.profile.bundles` 包含内置 bundle，后接已启用插件。签名应用从 `resources/app.asar/dsh` 提供 dsh、私有 Desktop Host 及其生产依赖。打包应用选择 runtime profile 解析，不创建包链接；开发 profile 使用文件系统链接。宿主与插件在同一个 Electron Node 模式进程中执行；Desktop 不启用 `--preserve-symlinks`。CLI 不能启动此 profile。Desktop 内置命令可在应用退出后管理其插件；npm 安装的 dsh 不能修改它。
 
 应用 preload 只向 `dsh-app://app` 文档暴露启动就绪、致命启动失败上报、原生目录选择、用于 composer 路径引用的 `__DSH_HOST_PATHS__` 桥接和租约范围内的 Browser 桥接。同一个 preload 通过 `dshDesktop.deviceInfo()` 转发主进程采集的机器描述，按 `name=value` 字段以 `; ` 分隔：`platform`、`os`、`app_arch`（应用二进制实际运行的架构，模拟运行时与硬件架构不同）、`cpu` 和 `memory_gib`（物理内存总量，GiB，保留一位小数）。取值不可用时省略对应字段。该描述不包含主机名、用户名或序列号。产品页面还获得 Desktop 标记、更新展示数据和打开原生确认的操作，不能选择安装产物或授权安装。插件管理使用 Web 应用经过认证的 HTTP API；Electron 在 `dsh-app://shell/` 本地提供更新弹窗文档和资源，不依赖 Host 就绪。Electron 不提供插件管理 IPC 或独立管理页面。任何渲染进程都不会获得文件系统访问、原始 Electron IPC、shell 或任意 pnpm 参数。
@@ -262,7 +264,7 @@ Web 侧的对应命令是 `pnpm run dev:web` 与 `pnpm run start:web`，见[开�
 
 ## Windows 安装界面
 
-Windows 更新确认重启后，独立进程显示可拖动的状态提示，直到安装阶段结束。状态进程以 Windows 系统目录为工作目录，避免在替换期间占用安装目录。安装器不等待提示窗；提示窗无法启动或失去响应时，安装和重新启动仍会继续。新版应用窗口出现前仍可能有一段空白。可选的 DPI API 在运行时解析，不可用时采用 96 DPI 布局。
+Windows 更新确认重启后，独立进程显示可拖动的状态提示，直到安装阶段结束。浮窗标题和任务栏显示 DeepSeek Harness Uncensored。浮窗沿用安装器主题，提示文字自动换行，关闭 Windows 动画时等待指示条保持静止。状态进程以 Windows 系统目录为工作目录，避免在替换期间占用安装目录。安装器不等待提示窗；提示窗无法启动或失去响应时，安装和重新启动仍会继续。新版应用窗口出现前仍可能有一段空白。可选的 DPI API 在运行时解析，不可用时采用 96 DPI 布局。
 
 Windows 安装程序使用原生 NSIS 页面，提供亮暗配色、系统阴影、可编辑的安装目录，以及默认勾选立即启动的完成页。安装仅面向当前用户。点击安装或按 Enter 均校验当前路径；路径规范化后仍拒绝磁盘根目录，包括带重复末尾分隔符的写法。新安装位置必须为空，非空位置必须是已登记的安装目录。交互式运行发现受影响路径中的程序仍在运行时，会显示原生提示，提供“取消”和“关闭并继续”；取消会保留应用并回到欢迎页，“关闭并继续”会先请求应用结束会话，十二秒后强制结束，然后继续安装。其他目录中的同名应用不阻止安装。静默运行仍以退出码 2 拒绝；静默更新会先等待受影响应用退出，最长十秒。开始菜单将启动和卸载快捷方式放在产品同名文件夹下。安装路径以灰色单行显示，长路径省略中间目录。悬停显示完整路径，点击可编辑。点击「选择安装位置」会打开 Windows 文件夹对话框，取消时保留原路径。点击「立即安装」后，右栏从欢迎页平滑切换到进度页，左栏黑色图标逐渐转白。左栏显示 DSHU 安装版本，右栏列出内核版本、dsh-purge 版本、系统架构和安装位置。黑色墨滴飞行时拉伸，撞击图标时压扁，被鲸鱼推开后回弹。后续墨滴逐渐黏住、汇合，鲸鱼反白，整页转黑。单股黑水只出现在启动页。
 

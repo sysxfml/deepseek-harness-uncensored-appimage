@@ -1,17 +1,14 @@
 # DSHU 开发交接
 
-**当前正式版为 [v2026.12.25.0](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.25.0)（统一构建提交 `fec262f97c`），详见[发布验收](requirements/2026-12-25-release-acceptance.md)与[发行说明](../发布稿/Release-2026.12.25.0.md)。** 下一正式版范围已于 2026-12-25 定稿：纳入 Android 版（直接内嵌 Termux、三面板滚动切换、文件面板基于 `MaterialFiles` 改 DSH 风格、终端基于 Termux 改 DSH 风格、PRoot 就绪但不预装系统、去掉 Clash 专用出口），将两栏 25 组件费用面板提前至本版验收并开放入口，同步推进独立破甲面板开放、Windows 安装更新等待浮窗标题与样式重做、破甲残留失败修复（F1–F7）、`#65` 第三方路由实测及 Linux arm64 SUID 沙箱空格兼容。
+正式版为 [v2026.12.25.0](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.25.0)，统一构建提交 `fec262f97c`。[正式版验收](requirements/2026-12-25-release-acceptance.md) · [发行说明](../发布稿/Release-2026.12.25.0.md)
 
-[项目资料索引](requirements/README.md) · [下一版范围定稿](requirements/2026-12-25-next-release-plan.md) · [Android 方案](requirements/2026-12-25-android-termux-plan.md) · [开发清单](TODO.md) · [发布稿](../发布稿/README.md)
+[项目资料索引](requirements/README.md) · [下一版范围定稿](requirements/2026-12-25-next-release-plan.md) · [Android 原方案](requirements/2026-12-25-android-termux-plan.md) · [开发清单](TODO.md) · [发布稿](../发布稿/README.zh.md)
 
 ## 下一版
 
-完整范围与验收口径见[下一版范围定稿](requirements/2026-12-25-next-release-plan.md)、[Android（内嵌 Termux）方案](requirements/2026-12-25-android-termux-plan.md)和[下一版 TODO](TODO.md#下一版)。本版重点：
+优先查看[本轮发布缺口与复验](requirements/2026-12-27-next-release-gaps.md)。现有桌面、Android 候选包均早于后续修复。DSH `0.4.0-rc.1` 与 dsh-purge Community 适配纳入下一阶段，实际引入项按内核记录与产品清单核对。
 
-- **Android 支持（直接内嵌 Termux，#53、#60）**：独立包名内置自定义前缀 Termux bootstrap，预置 Node / Python / Git / OpenSSH / `rg` 等工具及 `proot` / `proot-distro`（不预装发行版系统），去掉 Android 端 Clash 专用出口；横向滚动切换「开发 / 终端 / 文件」三个面板，文件面板基于 `zhanghai/MaterialFiles` 修改裁剪、终端基于 Termux 改造，三面板统一为 DSH / DSHU 视觉体系。
-- **费用面板（15）提前至本版开放**：开放 `showCostsPanel` 并补齐 1 秒内出行、万笔记录性能、真实读屏、账本 v5 迁移与实账对账验收，同时清理 `cost-report.ts` 无引用的 `chargesOf` / `rank`。
-- **桌面修复与破甲收口**：开放独立破甲面板入口（06）、重做 Windows 安装更新等待浮窗标题与样式（18）、落实 F1–F7 破甲残留失败修复（16）、补 `#65` 第三方 CLI 对照实测（07）、跟进 Linux arm64 SUID 沙箱与安装目录空格兼容。
-- **例行跟进**：DSH 内核坚持只跟进 `rc` / 正式版（跳过 `0.4.0-alpha.1`），打包前复核 `dsh-purge`（`v1.8.24`）与 `REA`（`7.2.0`），并补齐跨平台遗留实包验收。
+`2026.12.26.0` 已有 Android 测试版、费用面板、Windows 更新重启提示与 Linux arm64 路径调整。对照[实现与证据](requirements/2026-12-26-next-release-implementation.md)和[验收清单](../发布稿/下一版验收清单.md)确认候选范围。Android 默认启用文件、开发和终端，开发居中。终端和开发服务共用 Fedora，支持系统镜像和独立的加密个人备份。桌面测试包来自 `079afcac0f`，最新 Android 测试包来自 `8c3eca5d6b`。[Android 使用说明](../apps/android/README.zh.md)包含本机开发、键盘和工具限制。
 
 ## 发布定义（强制）
 
@@ -24,7 +21,7 @@
 - Linux x64：DEB、RPM
 - Linux arm64：DEB
 
-同步上传 macOS 更新 ZIP、Windows EXE 与 macOS ZIP 的两份 blockmap 及四份更新索引。正文列出五个安装包与 SHA-256，收集目录保留全部 12 个文件的大小和摘要。任一平台附件或测试回执缺失时，Release 不得标为正式版或 Latest。
+同步上传 Windows EXE 的 blockmap 及四份更新索引。macOS 索引直接指向 DMG。正文列出五个安装包与 SHA-256，收集目录保留全部 10 个桌面文件的大小和摘要。任一平台附件或测试回执缺失时，Release 不得标为正式版或 Latest。Android 测试 APK 的签名与分发单独验收。
 
 ## 下一正式版
 

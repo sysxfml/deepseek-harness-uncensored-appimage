@@ -1,6 +1,7 @@
 /** SQLite Session persistence and durable takeover of legacy JSONL identities. @module */
 import { createHash, randomUUID } from 'node:crypto'
-import { link, mkdir, open, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdir, open, readFile, readdir, rm } from 'node:fs/promises'
+import { publishExclusive } from '@deepseek-ai/node-addon-system/publish'
 import { basename, join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Config } from './index.ts'
@@ -54,8 +55,9 @@ export class SqliteSessionPersistence extends SessionPersistence {
   private readonly publishedRoutes = new Set<SessionId>()
   constructor(ctx: Context, owner: Context, config: Config,
     jsonl: JsonlBackend) {
-    super(ctx)
-    this.rootPath = resolve(config.root)
+    const rootPath = resolve(config.root)
+    super(ctx, { kind: 'sqlite', root: rootPath })
+    this.rootPath = rootPath
     this.listLimit = pLimit(config.listConcurrency ?? 3)
     this.directory = join(this.rootPath, '.segments')
     const sql = new SqlFiles()
@@ -76,6 +78,7 @@ export class SqliteSessionPersistence extends SessionPersistence {
       reportRecovery: (detail) => { owner.logger.error(detail) },
       coldAfterDays: config.coldAfterDays ?? 30,
       reportArchive: (error) => { owner.logger.warn(`SQLite Session archive maintenance failed: ${String(error)}`) },
+      notifyFlushed: (id) => { this.notifyFlushed(id) },
       ...config.recovery === undefined ? {} : { recovery: config.recovery },
       reportUpgrade: (from, to) => {
         owner.logger.info(`Upgrading the Session database from schema version ${from} to ${to}; Sessions open when it finishes`)
@@ -84,7 +87,7 @@ export class SqliteSessionPersistence extends SessionPersistence {
     this.jsonl = jsonl
     this.migration = new LegacySessionMigration(jsonl, this.sqlite,
       async id => await this.selected(id) !== undefined, id => this.publish(id))
-    this.sqlite.install(owner, () => this.migration.close())
+    this.sqlite.install(owner, () => this.migration.close(), () => { this.drainFlushed() })
   }
 
   /**
@@ -172,7 +175,7 @@ export class SqliteSessionPersistence extends SessionPersistence {
       finally { await file.close() }
       try {
         if (process.platform === 'win32') await publishNewFileWin32(temporary, path)
-        else await link(temporary, path)
+        else await publishExclusive(temporary, path)
       } catch (error: unknown) {
         if (error !== null && typeof error === 'object' && 'code' in error && error.code === 'EEXIST') {
           this.readMarker(await readFile(path, 'utf8'), path, id)

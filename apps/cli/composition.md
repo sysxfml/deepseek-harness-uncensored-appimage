@@ -36,6 +36,16 @@ flowchart LR
   cfg --> plugin_dsh_base_remote_access
   plugin_dsh_base_session_title["session-title<br/>@deepseek-ai/dsh-session-title"]
   cfg --> plugin_dsh_base_session_title
+  plugin_dsh_base_auxiliary_model["auxiliary-model<br/>@deepseek-ai/dsh-auxiliary-model"]
+  cfg --> plugin_dsh_base_auxiliary_model
+  plugin_dsh_base_auxiliary_model_session_title["auxiliary-model-session-title<br/>@deepseek-ai/dsh-auxiliary-model/slot"]
+  cfg --> plugin_dsh_base_auxiliary_model_session_title
+  plugin_dsh_base_auxiliary_model_timeline_report["auxiliary-model-timeline-report<br/>@deepseek-ai/dsh-auxiliary-model/slot"]
+  cfg --> plugin_dsh_base_auxiliary_model_timeline_report
+  plugin_dsh_base_auxiliary_model_translation["auxiliary-model-translation<br/>@deepseek-ai/dsh-auxiliary-model/slot"]
+  cfg --> plugin_dsh_base_auxiliary_model_translation
+  plugin_dsh_base_auxiliary_model_auto_review["auxiliary-model-auto-review<br/>@deepseek-ai/dsh-auxiliary-model/slot"]
+  cfg --> plugin_dsh_base_auxiliary_model_auto_review
   plugin_dsh_base_session_title_llm["session-title-llm<br/>@deepseek-ai/dsh-session-title-first-prompt-llm"]
   cfg --> plugin_dsh_base_session_title_llm
   plugin_dsh_base_user_questions["user-questions<br/>@deepseek-ai/dsh-user-questions"]
@@ -72,6 +82,8 @@ flowchart LR
   cfg --> plugin_dsh_base_attachment_local
   plugin_dsh_base_session_query_sqlite["session-query-sqlite<br/>@deepseek-ai/dsh-session-query-sqlite"]
   cfg --> plugin_dsh_base_session_query_sqlite
+  plugin_dsh_base_session_search_sqlite["session-search-sqlite<br/>@deepseek-ai/dsh-session-search-sqlite"]
+  cfg --> plugin_dsh_base_session_search_sqlite
   plugin_dsh_base_working_directory["working-directory<br/>@deepseek-ai/dsh-working-directory"]
   cfg --> plugin_dsh_base_working_directory
   plugin_dsh_base_tool_working_directory["tool-working-directory<br/>@deepseek-ai/dsh-tool-working-directory"]
@@ -246,6 +258,11 @@ flowchart LR
 | `typert-gateway` | `@deepseek-ai/dsh-api-gateway` |
 | `remote-access` | `@deepseek-ai/dsh-api-remote-access` |
 | `session-title` | `@deepseek-ai/dsh-session-title` |
+| `auxiliary-model` | `@deepseek-ai/dsh-auxiliary-model` |
+| `auxiliary-model-session-title` | `@deepseek-ai/dsh-auxiliary-model/slot` |
+| `auxiliary-model-timeline-report` | `@deepseek-ai/dsh-auxiliary-model/slot` |
+| `auxiliary-model-translation` | `@deepseek-ai/dsh-auxiliary-model/slot` |
+| `auxiliary-model-auto-review` | `@deepseek-ai/dsh-auxiliary-model/slot` |
 | `session-title-llm` | `@deepseek-ai/dsh-session-title-first-prompt-llm` |
 | `user-questions` | `@deepseek-ai/dsh-user-questions` |
 | `agent` | `@deepseek-ai/dsh-agent` |
@@ -264,6 +281,7 @@ flowchart LR
 | `session-data-persisted` | `@deepseek-ai/dsh-session-data-persisted` |
 | `attachment-local` | `@deepseek-ai/dsh-attachment-local` |
 | `session-query-sqlite` | `@deepseek-ai/dsh-session-query-sqlite` |
+| `session-search-sqlite` | `@deepseek-ai/dsh-session-search-sqlite` |
 | `working-directory` | `@deepseek-ai/dsh-working-directory` |
 | `tool-working-directory` | `@deepseek-ai/dsh-tool-working-directory` |
 | `session-projection` | `@deepseek-ai/dsh-session-projection` |
