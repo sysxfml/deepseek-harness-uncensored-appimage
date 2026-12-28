@@ -14,12 +14,16 @@ import { act, cleanup } from '@testing-library/react'
 import { useSyncExternalStore } from 'react'
 import { createSnapshotStore, defineStore } from '@deepseek-ai/dsh-client-store'
 import { createScope, type SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { EnvironmentId, EnvironmentView, WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {
   GlobalStandardProps, PropsRenderSlots, SessionStandardProps, SlotRendererHost,
 } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { SlotTestRuntime } from '@deepseek-ai/dsh-client-test-runtime'
+import type { DirectoryResource } from '@deepseek-ai/dsh-workspace/types'
+
+/** Directory resources of the given paths, in order. */
+const dirs = (...paths: string[]): DirectoryResource[] => paths.map(path => ({ kind: 'dir', path }))
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface SlotMap {
@@ -140,6 +144,24 @@ describe('sessions', () => {
     await expect(runtime.sessions.remove('ghost')).rejects.toThrow(/not added/)
     expect(() => runtime.sessions.behavior('ghost')).toThrow(/not added/)
     await runtime.dispose()
+  })
+
+  it('offers no default prediction and publishes deletion after the fixture leaves the catalog', async () => {
+    const runtime = await runtimeWithFrame()
+    const id = 'fixture-to-delete' as SessionId
+    try {
+      await runtime.sessions.add({ id })
+      using reference = runtime.sessions.retain(id, { source: 'testFixture', connection: false })
+      await reference.ready
+      await expect(reference.binding.session.predict('draft', new AbortController().signal)).resolves.toBe('')
+      const deleted = vi.fn((sessionId: SessionId) => {
+        expect(runtime.sessions.list.getSnapshot().ids).not.toContain(sessionId)
+      })
+      runtime.ctx.on('client-session/deleted', deleted)
+      await expect(runtime.sessions.delete(id)).resolves.toEqual({ ok: true, value: { deletedSessionIds: [id] } })
+      expect(deleted).toHaveBeenCalledWith(id)
+      expect(runtime.sessions.calls).toContainEqual({ method: 'delete', args: [id] })
+    } finally { await runtime.dispose() }
   })
 
   it('mints REAL-tag scopes lazily and resolves them through the production scopeOf; bindings expose the behavior face', async () => {
@@ -577,7 +599,7 @@ describe('workspaces', () => {
       const signal = new AbortController().signal
       await expect(runtime.workspaces.initializeDefault(signal)).resolves.toBeUndefined()
       const workspace = {
-        workspaceId: 'default' as WorkspaceId, title: 'default-workspace', path: '/default', sessionIds: [],
+        workspaceId: 'default' as WorkspaceId, defaultEnvironmentId: 'env-default' as EnvironmentId, title: 'default-workspace', path: '/default', sessionIds: [],
         createdAt: '2026-09-20T00:00:00Z', updatedAt: '2026-09-20T00:00:00Z',
       }
       const initialize = vi.fn(async () => workspace)
@@ -756,6 +778,7 @@ describe('fixture session face', () => {
       attachmentId: AttachmentId('att-1'), mediaType: 'image/png', bytes: 1, width: 1, height: 1,
     })).toThrow(/readAttachment is not stubbed/)
     expect(() => bare.updateQueue()).toThrow(/updateQueue is not stubbed/)
+    expect(() => bare.resumeQueue()).toThrow(/resumeQueue is not stubbed/)
     expect(() => bare.cancel()).toThrow(/cancel is not stubbed/)
     expect(() => bare.command()).toThrow(/command is not stubbed/)
     expect(() => bare.loadOlder()).toThrow(/loadOlder is not stubbed/)
@@ -932,6 +955,89 @@ describe('workspaces action face', () => {
     await expect(ws.archiveAllSessions('w1' as WorkspaceId)).resolves.toEqual(['x'])
     expect(ws.calls.map(c => c.method)).toEqual(['archiveAllSessions', 'archiveAllSessions', 'archiveAllSessions'])
     await runtime.dispose()
+  })
+
+  const EPOCH = new Date(0).toISOString()
+  const environmentRow = (id: string, paths: readonly string[]): EnvironmentView => ({
+    environmentId: id as EnvironmentId, resources: dirs(...paths), createdAt: EPOCH, updatedAt: EPOCH,
+  })
+
+  it('feeds the saved environments and replaces the resources of one in that feed by default', async () => {
+    const runtime = await SlotTestRuntime.create()
+    try {
+      const ws = runtime.workspaces
+      expect(ws.environments.getSnapshot()).toEqual([])
+      const shop = environmentRow('env-shop', ['/shop/api', '/shop/docs'])
+      const docs = environmentRow('env-docs', ['/docs'])
+      const listener = vi.fn()
+      const unsubscribe = ws.environments.subscribe(listener)
+      await ws.setEnvironments([shop, docs])
+      expect(ws.environments.getSnapshot()).toEqual([shop, docs])
+      expect(listener).toHaveBeenCalledOnce()
+      unsubscribe()
+
+      const changed = await ws.updateEnvironment(shop.environmentId, dirs('/shop/docs'))
+      expect(changed).toEqual({ ...shop, resources: [{ kind: 'dir', path: '/shop/docs' }] })
+      expect(ws.environments.getSnapshot()).toEqual([changed, docs])
+      await expect(ws.updateEnvironment('env-missing' as EnvironmentId, dirs('/late')))
+        .rejects.toThrow('TestWorkspaces.updateEnvironment: unknown environment env-missing')
+
+      expect(ws.calls).toEqual([
+        { method: 'updateEnvironment', args: ['env-shop', dirs('/shop/docs')] },
+        { method: 'updateEnvironment', args: ['env-missing', dirs('/late')] },
+      ])
+    } finally {
+      await runtime.dispose()
+    }
+  })
+
+  it('honors a stub for the resource replacement without changing the environments feed', async () => {
+    const runtime = await SlotTestRuntime.create()
+    try {
+      const ws = runtime.workspaces
+      const environment = environmentRow('env-kept', ['/kept'])
+      await ws.setEnvironments([environment])
+      const stubbedEnvironment = environmentRow('env-stubbed', ['/stubbed'])
+      const updateEnvironment = vi.fn(async () => stubbedEnvironment)
+      ws.stub('updateEnvironment', updateEnvironment)
+
+      await expect(ws.updateEnvironment('env-missing' as EnvironmentId, dirs('/late'))).resolves.toBe(stubbedEnvironment)
+
+      expect(updateEnvironment).toHaveBeenCalledExactlyOnceWith('env-missing', dirs('/late'))
+      expect(ws.environments.getSnapshot()).toEqual([environment])
+      expect(ws.calls).toEqual([{ method: 'updateEnvironment', args: ['env-missing', dirs('/late')] }])
+    } finally {
+      await runtime.dispose()
+    }
+  })
+
+  it('records a folder check without answering it, and serves the unavailable folders a test delivers', async () => {
+    const runtime = await SlotTestRuntime.create()
+    try {
+      const ws = runtime.workspaces
+      const listener = vi.fn()
+      const unsubscribe = ws.unavailableDirectories.subscribe(listener)
+      expect([...ws.unavailableDirectories.getSnapshot()]).toEqual([])
+      // The check resolves as answered and leaves the feed to the test.
+      await expect(ws.checkResources(dirs('/shop', '/gone'))).resolves.toBe(true)
+      expect([...ws.unavailableDirectories.getSnapshot()]).toEqual([])
+      expect(listener).not.toHaveBeenCalled()
+      await ws.setUnavailableDirectories(['/gone'])
+      expect([...ws.unavailableDirectories.getSnapshot()]).toEqual(['/gone'])
+      expect(listener).toHaveBeenCalledOnce()
+      unsubscribe()
+
+      const checkResources = vi.fn(async () => false)
+      ws.stub('checkResources', checkResources)
+      await expect(ws.checkResources(dirs('/late'))).resolves.toBe(false)
+      expect(checkResources).toHaveBeenCalledExactlyOnceWith(dirs('/late'))
+      expect(ws.calls).toEqual([
+        { method: 'checkResources', args: [dirs('/shop', '/gone')] },
+        { method: 'checkResources', args: [dirs('/late')] },
+      ])
+    } finally {
+      await runtime.dispose()
+    }
   })
 })
 

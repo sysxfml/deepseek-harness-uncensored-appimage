@@ -98,7 +98,7 @@ describe.skipIf(MODE === 'record')('web snapshot: Official native subagent bundl
     } }]))
     scaffold = await launchWebScaffold({
       developerTools: true, profile: { packages: [{ dir: PACKAGE }] },
-      extraOverlayPath: [fileURLToPath(new URL('./pin-browse-picker.overlay.yml', import.meta.url)), overlay],
+      extraOverlayPath: [fileURLToPath(new URL('./fixtures/legacy-minimal-permissions.overlay.yml', import.meta.url)), overlay],
       replayFixture: FIXTURE, compareReplaySession: true,
       replayOverride: join(DIR, 'replay.override.json'),
     })
@@ -149,9 +149,13 @@ describe.skipIf(MODE === 'record')('web snapshot: Official native subagent bundl
     const agent = scaffold.ctx.agents.get(sessionId)
     if (agent === undefined) throw new Error('Native delegation Session has no live Agent')
     const firstTurnEvents = agent.session.snapshotEvents()
+    expect(firstTurnEvents.filter(event => event.type === 'permission/preset')).toMatchObject([{ data: { preset: 'workspace-write' } }])
     const toolResults = firstTurnEvents.filter(event => event.type === 'tool/result').map(event => event.data)
     expect(toolResults, `PTC execution must start the native child before waiting for its result: ${JSON.stringify(toolResults)}`)
-      .toMatchObject([{ message: { isError: false, content: [{ type: 'text', text: 'agent-1' }] } }])
+      .toMatchObject([{ message: { isError: false, content: [
+        { type: 'text', text: 'agent-1\n' },
+        ...process.platform === 'win32' ? [{ type: 'text', text: 'File sandbox enforcement is partial on this host.' }] : [],
+      ] } }])
     const dispatches = firstTurnEvents.filter(event => event.type === 'tool/ptc-dispatch').map(event => event.data)
     expect(dispatches).toMatchObject([{ name: 'subagent_claude_code', isError: false }])
     const catalog = firstTurnEvents.filter(event => event.type === 'subagent/catalog').map(event => event.data)
@@ -198,7 +202,9 @@ it.skipIf(MODE === 'record')('keeps historical notices without a recorded outcom
   const scaffold = await launchWebScaffold({ developerTools: true })
   let browser: Browser | undefined
   try {
-    const fixture = await readFile(await selectedSessionFixture(FIXTURE), 'utf8')
+    // This recording predates the optional settlement outcome. The POSIX recording already includes it.
+    const historical = join(DIR, '..', 'official-subagent-bundle-windows', 'session.v4.jsonl')
+    const fixture = await readFile(await selectedSessionFixture(historical), 'utf8')
     const notice = parseSeedFixture(fixture).events.find(event => event.type === 'user/message' && event.data.source.kind === 'subagent-settled')
     expect(notice).toMatchObject({ type: 'user/message', data: { source: { kind: 'subagent-settled' } } })
     expect(notice).not.toHaveProperty('data.source.stopReason')

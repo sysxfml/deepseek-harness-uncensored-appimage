@@ -201,10 +201,13 @@ export type NewConversationDefaultMode = 'always-default' | 'last-conversation' 
 ## `@deepseek-ai/dsh-agent-team`
 
 - `inject`: `agents` · `sessions` · `sessionPersistence` · `sessionProjections` · `subagents` · `tools`
-- `source`: [`packages/team/agent-team/src/types.ts:144`](../packages/team/agent-team/src/types.ts)
+- `source`: [`packages/team/agent-team/src/index.ts:35`](../packages/team/agent-team/src/index.ts)
 
 ```ts config-catalog
-/** Team-service defaults and deployment limits. */
+/** Plain options for direct construction or live settings supplied by Cordis. */
+export type TeamServiceConfig = Config | ReturnType<typeof TeamService.Config>
+
+/** Plain Team service options for plugin registration and direct construction. */
 export interface Config {
   /** Enable new roots without a saved selection before their first step; defaults to false. Resumes retain saved mode. */
   readonly defaultEnabled?: boolean
@@ -318,7 +321,7 @@ export interface Config {
 
 - `inject`: `agentDefaultModel` · `agents` · `attachments` · `fileUploads` · `llm` · `remoteAccess` · `sessions` · `sessionProjections` · `sessionQuery` · `typert` · `typertGateway` · `workspaceRegistry`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/api/session-controller/src/index.ts:144`](../packages/api/session-controller/src/index.ts)
+- `source`: [`packages/api/session-controller/src/index.ts:146`](../packages/api/session-controller/src/index.ts)
 
 ```ts config-catalog
 /** Plain deployment options or the Loader's already-resolved live configuration. */
@@ -444,7 +447,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-api-workspace-controller`
 
 - `inject`: `remoteAccess` · `typert` · `workspaceRegistry`
-- `source`: [`packages/api/workspace-controller/src/index.ts:39`](../packages/api/workspace-controller/src/index.ts)
+- `source`: [`packages/api/workspace-controller/src/index.ts:44`](../packages/api/workspace-controller/src/index.ts)
 
 ```ts config-catalog
 /** First-use directory policy for the Host account. */
@@ -1489,7 +1492,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-deepseek-chat-import`
 
 - `inject`: `typert` · `connection` · `agents` · `sessionData` · `sessionPersistence` · `workspaceRegistry`
-- `source`: [`packages/experimental/deepseek-chat-import/src/index.ts:37`](../packages/experimental/deepseek-chat-import/src/index.ts)
+- `source`: [`packages/experimental/deepseek-chat-import/src/index.ts:38`](../packages/experimental/deepseek-chat-import/src/index.ts)
 
 ```ts config-catalog
 /** Deployment limits of the importer. */
@@ -1950,7 +1953,7 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-experimental-forge`
 
-- `source`: [`packages/experimental/forge/src/types.ts:932`](../packages/experimental/forge/src/types.ts)
+- `source`: [`packages/experimental/forge/src/types.ts:936`](../packages/experimental/forge/src/types.ts)
 
 ```ts config-catalog
 /** Poll cadence and fetch deadline for watched change requests. */
@@ -4342,7 +4345,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-refusal-retry`
 
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/guard/refusal-retry/src/index.ts:43`](../packages/guard/refusal-retry/src/index.ts)
+- `source`: [`packages/guard/refusal-retry/src/index.ts:51`](../packages/guard/refusal-retry/src/index.ts)
 
 ```ts config-catalog
 /** Validated runtime configuration delivered to {@link apply}, accepting plain or volatile fields. */
@@ -4498,7 +4501,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-schedule`
 
 - `inject`: `agents` · `sessions` · `storageDomain` · `sessionPersistence`
-- `source`: [`packages/schedule/schedule/src/index.ts:88`](../packages/schedule/schedule/src/index.ts)
+- `source`: [`packages/schedule/schedule/src/index.ts:90`](../packages/schedule/schedule/src/index.ts)
 
 ```ts config-catalog
 /** Configuration for the Host Schedule domain. */
@@ -5692,7 +5695,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-subagent-fork-in-process`
 
 - `inject`: `subagents`
-- `source`: [`packages/subagent/subagent-fork-in-process/src/index.ts:29`](../packages/subagent/subagent-fork-in-process/src/index.ts)
+- `source`: [`packages/subagent/subagent-fork-in-process/src/index.ts:24`](../packages/subagent/subagent-fork-in-process/src/index.ts)
 
 ```ts config-catalog
 /** Config: the registry name to register the provider under. */
@@ -5727,15 +5730,22 @@ export interface Config {
 
 - `inject`: `sessionProjections`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/core/system-prompt/src/index.ts:317`](../packages/core/system-prompt/src/index.ts)
+- `source`: [`packages/core/system-prompt/src/index.ts:319`](../packages/core/system-prompt/src/index.ts)
 
 ```ts config-catalog
 /** Plugin config: the deployment-authored fragment of the system prompt (see {@link Config.personaPrefix} for its contract). */
 export interface Config {
-  /** Include the fixed DeepSeek Harness identity before the deployment persona (default true). */
-  includeHarnessIdentity?: boolean
-  /** Include optional runtime-context snapshots in model history (default true); required context remains. */
-  includeRuntimeContext?: boolean
+  /**
+   * Include the fixed DeepSeek Harness identity before the deployment persona (default true). Each assembly reads the
+   * current value, as for {@link Config.personaPrefix}: a Session that received the identity is told that it no longer
+   * applies once the value turns false.
+   */
+  includeHarnessIdentity: Volatile<boolean>
+  /**
+   * Include optional runtime-context snapshots in model history (default true); required context remains. Each
+   * assembly and each context refresh reads the current value, and a configuration update keeps the plugin mounted.
+   */
+  includeRuntimeContext: Volatile<boolean>
   /**
    * Deployment-wide persona prefix template before first-party guidance. A section
    * named {@link PERSONA_PREFIX_SECTION} can override it; `{{variable}}` references are strict.
@@ -5754,9 +5764,12 @@ export interface Config {
    * Invalid fields fail at load. At assembly each listed name must be offered
    * by the scope's own or inherited contributions or declared by its root, and
    * any other name fails the assembly; a known name the scope does not declare
-   * is absent from its order. Omitted means lexicographic order.
+   * is absent from its order. Omitted or `null` means lexicographic order. Each
+   * assembly reads the current value, as for {@link Config.personaPrefix}; an
+   * update with a duplicate name or without the rest entry is logged and the
+   * running order stays.
    */
-  toolOrder?: string[]
+  toolOrder: Volatile<string[] | null | undefined>
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-system-prompt -->
@@ -6786,7 +6799,7 @@ export interface ApplyConfig {
   /** Armor language for fork-owned layers; `none` disables the whole plugin. */
   language?: ArmorLanguage | undefined
   /**
-   * `upstream` mounts the measured composite fork armor plus the v1.9.2
+   * `upstream` mounts the measured composite fork armor plus the v1.9.4
    * upstream default prompt; `fork` keeps only the legacy fork text.
    */
   kernel?: Volatile<KernelMode> | KernelMode | undefined
@@ -7162,14 +7175,14 @@ export interface Config {
 ## `@deepseek-ai/dsh-workspace`
 
 - `inject`: `storageDomain` · `sessionPersistence`
-- `source`: [`packages/workspace/workspace/src/index.ts:207`](../packages/workspace/workspace/src/index.ts)
+- `source`: [`packages/workspace/workspace/src/index.ts:212`](../packages/workspace/workspace/src/index.ts)
 
 ```ts config-catalog
 /** Workspace registry deployment policy. */
 export interface Config {
   /**
    * Maximum Session cwd resolutions (`realpath` and `stat`) in flight while the
-   * registry indexes Session headers. Defaults to 4.
+   * one-time history bootstrap groups stored Sessions by directory. Defaults to 4.
    */
   readonly indexConcurrency?: number
 }
@@ -7337,6 +7350,7 @@ export interface Config {
 | `@deepseek-ai/dsh-sandbox-ssh` | `ssh` | [`packages/ssh/sandbox-ssh/src/index.ts`](../packages/ssh/sandbox-ssh/src/index.ts) |
 | `@deepseek-ai/dsh-session-checkpoint-policy` | `llm` · `sessionPersistence` · `sessions` · `tools` | [`packages/session/session-checkpoint-policy/src/index.ts`](../packages/session/session-checkpoint-policy/src/index.ts) |
 | `@deepseek-ai/dsh-session-data-persisted` | — | [`packages/session/session-data-persisted/src/index.ts`](../packages/session/session-data-persisted/src/index.ts) |
+| `@deepseek-ai/dsh-session-environment` | `agents` · `fs` · `sandboxPolicy` · `sessionProjections` · `systemPrompt` | [`packages/session/session-environment/src/index.ts`](../packages/session/session-environment/src/index.ts) |
 | `@deepseek-ai/dsh-session-projection` | — | [`packages/session/session-projection/src/index.ts`](../packages/session/session-projection/src/index.ts) |
 | `@deepseek-ai/dsh-session-stats` | `sessionProjections` | [`packages/session/session-stats/src/index.ts`](../packages/session/session-stats/src/index.ts) |
 | `@deepseek-ai/dsh-session-store` | — | [`packages/core/session-store/src/index.ts`](../packages/core/session-store/src/index.ts) |

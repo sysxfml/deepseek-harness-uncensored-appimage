@@ -677,6 +677,23 @@ function pinOf(scenario: HeadlessScenario): HeadlessScenario {
   return pin
 }
 
+// A retained current-format input can describe an older deployment with different tools.
+function headerOracle(primary: string, retained: SnapshotManifest['sessionFormat']): string {
+  if (retained === undefined) return primary
+  if (retained.version !== SESSION_FORMAT_VERSION || retained.coverage.length !== 1 || retained.coverage[0] !== 'behavior-update') {
+    throw new Error('A historical or retired-tool Session cannot pin a current header')
+  }
+  return writerSnapshotName(0)
+}
+
+async function currentHeaderFixture(pin: HeadlessScenario): Promise<string> {
+  const primary = await primaryFixtureFile(pin.dir)
+  const file = headerOracle(primary, pin.manifest.sessionFormat)
+  const content = await readFile(join(pin.dir, file), 'utf8')
+  expect(sessionHeaderVersion(content, file), `${pin.name}: current-writer header pin`).toBe(SESSION_FORMAT_VERSION)
+  return content
+}
+
 function spillReferenceSource(events: readonly JsonObject[], label: string): JsonObject {
   const messages = events.filter((event) => {
     const source = (event.data as JsonObject | undefined)?.source as JsonObject | undefined
@@ -1087,7 +1104,7 @@ async function verifyHeaders(
 ): Promise<void> {
   const pin = pinOf(scenario)
   const expectedContext = contextOf(expectedLogs)
-  const fixture = await readFile(join(pin.dir, await primaryFixtureFile(pin.dir)), 'utf8')
+  const fixture = await currentHeaderFixture(pin)
   const pinned = normalizedHeaders(fixture, fixtureContext(fixture))
   const changes = pin.manifest.header.changes ?? 0
   expect(pinned, `${scenario.name}: pin header count`).toHaveLength(1 + changes)
@@ -1167,11 +1184,20 @@ describe('headless recorded-session snapshots', () => {
       .toEqual(['session.v4.jsonl'])
   })
 
-  it('gives every composition and header class exactly one current-writer pin', () => {
+  it('checks the current writer for each header class and rejects historical or retired-tool pins', async () => {
+    const pins = new Set<HeadlessScenario>()
     for (const scenario of scenarios) {
       expect(ownerOf(scenario), `${scenario.name}: composition owner`).toBeDefined()
-      expect(pinOf(scenario).manifest.sessionFormat, `${scenario.name}: current-writer header pin`).toBeUndefined()
+      pins.add(pinOf(scenario))
     }
+    for (const pin of pins) await currentHeaderFixture(pin)
+    const version = SESSION_FORMAT_VERSION
+    const current = sessionFixtureName(0, version)
+    expect(headerOracle(current, undefined)).toBe(current)
+    expect(headerOracle(current, { version, coverage: ['behavior-update'] })).toBe('writer.expected.jsonl')
+    expect(() => headerOracle(current, { version: version - 1, coverage: ['adjacent-migration'] })).toThrow('cannot pin')
+    expect(() => headerOracle(current, { version, coverage: ['retired-tools'] })).toThrow('cannot pin')
+    expect(() => headerOracle(current, { version, coverage: ['behavior-update', 'retired-tools'] })).toThrow('cannot pin')
   })
 
   it('recognizes the supported OS-assigned listener forms', () => {
@@ -1469,7 +1495,7 @@ describe('headless recorded-session snapshots', () => {
         try {
           model = modelFromSession(primaryFixture)
         } catch {
-          model = modelFromSession(await readFile(join(pin.dir, await primaryFixtureFile(pin.dir)), 'utf8'))
+          model = modelFromSession(await currentHeaderFixture(pin))
         }
       }
       const composition = ownerOf(scenario)
@@ -1571,6 +1597,29 @@ describe('headless recorded-session snapshots', () => {
           },
           inspect: async (cwd) => {
             actualLogs = await persistedSessions(cwd, task)
+            if (scenario.name === 'compaction-recovery' || scenario.name === 'compaction-output-reserve'
+              || scenario.name === 'compaction-summary-headroom' || scenario.name === 'model-switch-compaction'
+              || scenario.name === 'model-switch-overflow-recovery') {
+              const events = parseSessionLog(actualLogs[0]!.content)
+              const summaries = events.filter(event => event.type === 'compaction/summary')
+              expect(summaries).toHaveLength(1)
+              expect(summaries[0]?.data).toMatchObject({
+                llmStreamCall: true,
+                model: 'deepseek-v4-flash',
+                maxTokens: scenario.name === 'compaction-summary-headroom' ? 1800 : 32,
+              })
+              const requests = events.filter(event => event.type === 'request/header').map(event => event.data.header.config)
+              expect(events.filter(event => event.type === 'assistant/message'))
+                .toHaveLength(scenario.name === 'model-switch-compaction' ? 3 : 2)
+              if (scenario.name === 'compaction-recovery') {
+                expect(summaries[0]?.data.reasoningEffort).toBe('off')
+                expect(requests.map(config => config.reasoningEffort)).toEqual(['off', 'off'])
+              } else {
+                expect(requests[0]?.maxTokens).toBe(1000)
+                const lastModel = scenario.name.startsWith('model-switch-') ? 'deepseek-v4-pro' : 'deepseek-v4-flash'
+                expect(requests.at(-1)).toMatchObject({ model: lastModel, maxTokens: 1000 })
+              }
+            }
             if (scenario.name === 'empty-response-retry-current') {
               const events = parseSessionLog(actualLogs[0]!.content)
               expect(events.filter(event => event.type === 'assistant/attempt' || event.type === 'llm/retry'
@@ -1747,9 +1796,6 @@ describe('headless recorded-session snapshots', () => {
         await rm(spillRoot, { recursive: true, force: true })
       }
 
-      const stderrLog = mode === 'replay' ? primaryFixture : actualLogs[0]?.content
-      if (stderrLog === undefined) throw new Error(`${scenario.name}: stderr projection has no primary session`)
-      const expectedStderr = stderrFromSession(stderrLog)
       const actualContext = contextOf(actualLogs.map(log => log.content))
 
       if (writesCurrentSessionFixtures(scenario.manifest, mode)) {
@@ -1767,7 +1813,6 @@ describe('headless recorded-session snapshots', () => {
       if (mode !== 'replay') await writeHeaderSidecars(scenario, actualLogs, actualContext)
 
       expect(result.stdout).toBe(`${finalTextFromSession(fixtures[0] as string)}\n`)
-      expect(result.stderr).toBe(expectedStderr)
       expect(actualLogs, `${scenario.name}: persisted session count`).toHaveLength(fixtures.length)
       const writerFiles = (await readdir(scenario.dir)).filter(name => /^writer(?:\.[1-9]\d*)?\.expected\.jsonl$/u.test(name)).sort()
       if (mode === 'replay') {
@@ -1786,6 +1831,10 @@ describe('headless recorded-session snapshots', () => {
         }
         expect(await fixtureSessions(scenario), 'historical replay input remains unchanged').toEqual(fixtures)
       }
+      // Retained logs drive the adapter. The current writer owns the diagnostics emitted by this build.
+      const stderrLog = mode === 'replay' ? expected[0] : actualLogs[0]?.content
+      if (stderrLog === undefined) throw new Error(`${scenario.name}: stderr projection has no primary session`)
+      expect(result.stderr).toBe(stderrFromSession(stderrLog))
       const actualSnapshots = normalizeSessionSnapshots(actualLogs.map(log => log.content), actualContext, { nativeWriterOutput: true })
       const expectedSnapshots = normalizeSessionSnapshots(expected, contextOf(expected), { nativeWriterOutput: true })
       for (const [index, actual] of actualSnapshots.entries()) {

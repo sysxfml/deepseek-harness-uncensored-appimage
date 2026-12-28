@@ -29,6 +29,8 @@ kind: "package-library"
 <a id="use-this-package"></a>
 ## 使用本包
 
+工作区测试夹具分别提供环境列表和工作区行。验证目录编辑或主目录变更时，提供相互对应的 `defaultEnvironmentId` 和 `environmentId`。
+
 本包让浏览器功能测试拥有可挂载的真实运行时：创建测试台，声明你的功能所占用的 slot，挂载功能插件，渲染一个 slot，在局部视图上断言，然后 dispose（资源释放）——全程不存在生产逻辑的第二份实现。
 
 ### 搭建功能测试
@@ -61,6 +63,8 @@ Session fixture 从显式提供的地址或已加载的父级投影解析子代�
 注册的快照序列化器把 CSS-module 哈希类名折回语义名（`_frame_a1b2c3` → `frame`），使 `.snap` 文件只含结构，并把 `<svg>` 内部折叠为 `data-content` 指纹。需要自定义页面 frame 的套件改用 `root.declare(children, Frame)` 而非自动 frame；`dispose()` 沿单一轴拆除视图、功能 fiber、已铸 scope 与持久化存储状态，且幂等。
 
 ### 脚本化 Remote 应答与失败
+
+测试继续发送队列时，在夹具上提供 `session.resumeQueue`。未设置该方法时，调用会抛错。`predict()` 默认返回空建议。`sessions.delete(id)` 先移除目录中的会话，再发布 `client-session/deleted`。
 
 `TestRemote` 是 `ctx.remote` 面的替身：它把自己连同每个被脚本化的命名空间各注册一个服务，使注入 `remote.<name>` 的插件得以解除挂起；`$on` 订阅由显式的测试事件驱动器推动；`$host` 是普通可变字段，套件直接赋值即可脚本化带 home 或非 loopback 的 Host。UI 套件也在本包取用 `RemoteError` 构造器这个值——`dsh-api-remotes` facade 承载不了它，因为从套件发起的值 import 会拉起该装配尚未构建的 `/remote` 产物链。
 

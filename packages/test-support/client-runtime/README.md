@@ -29,6 +29,8 @@ Linked bundles resolve dependencies from their real package directories; depende
 <a id="use-this-package"></a>
 ## Use this package
 
+The workspace fixture exposes the environment list separately from its workspace rows. Supply matching `defaultEnvironmentId` and `environmentId` values when exercising folder edits or a changed main directory.
+
 This package gives a browser feature spec a real runtime to mount against: create the bench, declare the slots your feature occupies, mount the feature plugin, render a slot, assert on the local view, and dispose — with no second implementation of production logic.
 
 ### Setting up a feature spec
@@ -61,6 +63,8 @@ The Session fixture resolves subagent addresses from explicitly supplied address
 A registered snapshot serializer folds CSS-module class hashes (`_frame_a1b2c3` → `frame`) so `.snap` files stay structural, and collapses `<svg>` internals to a `data-content` fingerprint. Suites needing a custom page frame use `root.declare(children, Frame)` instead of the auto frame; `dispose()` tears down views, feature fibers, minted scopes, and persisted store state on one axis and is idempotent.
 
 ### Scripting Remote answers and failures
+
+Set `session.resumeQueue` on the fixture to exercise queue resumption. An unconfigured resume throws, while `predict()` returns an empty suggestion by default. `sessions.delete(id)` removes the catalog entry before publishing `client-session/deleted`.
 
 `TestRemote` is the double for the `ctx.remote` face: it registers itself plus one service per scripted namespace so a plugin injecting `remote.<name>` unparks, drives `$on` subscriptions from an explicit test event driver, and exposes `$host` as a plain mutable field a spec assigns to script a homed or non-loopback Host. This package is also where a UI spec takes the `RemoteError` constructor as a value — the `dsh-api-remotes` facade cannot carry it, because a value import from a spec would pull that assembly's unbuilt `/remote` artifact chain.
 

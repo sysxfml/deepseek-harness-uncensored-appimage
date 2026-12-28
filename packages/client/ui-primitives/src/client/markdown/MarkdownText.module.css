@@ -51,13 +51,11 @@
 }
 
 /* Tighten h4–h6 against a following list (design: 8px gap). */
-.markdown :where(h4, h5, h6) + :where(ul, ol) {
+.markdown .minorHeading + :where(ul, ol) {
   margin-top: 8px;
 }
 
-.markdown h4:has(+ :where(ul, ol)),
-.markdown h5:has(+ :where(ul, ol)),
-.markdown h6:has(+ :where(ul, ol)) {
+.markdown .minorHeading:has(+ :where(ul, ol)) {
   margin-bottom: 8px;
 }
 
@@ -78,6 +76,9 @@
   border-bottom: 2px solid rgb(255 255 255 / 0);
   margin-left: -3px;
   margin-right: -3px;
+  -webkit-user-drag: none;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .markdown a:focus {
@@ -331,6 +332,8 @@
   color: var(--dsw-alias-link);
   text-decoration: none;
   cursor: pointer;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .fileLink {

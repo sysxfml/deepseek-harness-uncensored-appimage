@@ -14,7 +14,8 @@ EXPECTED = Path(__file__).parent / "expected"
 
 @pytest.mark.parametrize("fixture", [
     "cot-translation-projection.json", "team-mode-projection.json", "input-prediction-projection.json",
-    "memory-extraction-projection.json", "target-admission-projection.json",
+    "memory-extraction-projection.json", "target-admission-projection.json", "session-environment-projection.json",
+    "queue-resume-projection.json", "compaction-effort-projection.json",
 ])
 def test_session_records_retain_raw_events_and_original_main_response(tmp_path: Path, fixture: str) -> None:
     expected = json.loads((EXPECTED / fixture).read_text(encoding="utf-8"))
@@ -37,15 +38,19 @@ for line in sys.stdin:
         session_id = message["params"]["sessionId"]
         notify("session.event", {"sessionId": session_id, "event": {
             "type": "agent/inbox/spliced", "seq": 0, "time": 0,
-            "data": {"target": "next-turn", "start": 0, "inserted": [{"id": "accepted"}]}}})
+            "data": {"target": "next-turn", "start": 0, "inserted": [{"id": "fake-user-0"}]}}})
         notify("session.status", {"sessionId": session_id, "status": "running"})
-        print(json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": {"kind": "prompt", "messageId": "accepted"}}), flush=True)
+        print(json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": {"kind": "prompt", "messageId": "fake-user-0"}}), flush=True)
         notify("session.event", {"sessionId": session_id, "event": {"type": "turn/start", "seq": 1, "time": 0, "data": {"turn": 0}}})
-        notify("session.event", {"sessionId": session_id, "event": {"type": "assistant/message", "seq": 2, "time": 0,
-            "data": {"message": {"role": "assistant", "content": [{"type": "text", "text": os.environ["MAIN_RESPONSE"]}]}}}})
-        for event in json.loads(os.environ["AUDIT_EVENTS"]):
+        events = json.loads(os.environ["AUDIT_EVENTS"])
+        before = [event for event in events if event["type"] in ("environment/change", "user/message")]
+        for event in before:
             notify("session.event", {"sessionId": session_id, "event": event})
-        notify("session.event", {"sessionId": session_id, "event": {"type": "turn/end", "seq": 5, "time": 0,
+        notify("session.event", {"sessionId": session_id, "event": {"type": "assistant/message", "seq": 2 + len(before), "time": 0,
+            "data": {"message": {"role": "assistant", "content": [{"type": "text", "text": os.environ["MAIN_RESPONSE"]}]}}}})
+        for event in events[len(before):]:
+            notify("session.event", {"sessionId": session_id, "event": event})
+        notify("session.event", {"sessionId": session_id, "event": {"type": "turn/end", "seq": 3 + len(events), "time": 0,
             "data": {"turn": 0, "reason": {"kind": "completed"}}}})
         notify("session.status", {"sessionId": session_id, "status": "idle"})
         continue
@@ -75,7 +80,18 @@ for line in sys.stdin:
                            for block in event["data"]["message"]["content"] if block["type"] == "text"],
     }
     assert projection == expected
-    assert len(projection["auditEvents"]) == 2
+    if "user/message" in event_types:
+        resumed, = projection["auditEvents"]
+        enqueued = [item["id"] for event in result.events if event["type"] == "agent/inbox/spliced"
+                    for item in event["data"]["inserted"]]
+        assert enqueued == [resumed["data"]["id"]]
+        assert resumed["surfaceOp"] == "append"
+        return
+    assert len(projection["auditEvents"]) == (1 if "environment/change" in event_types else 2)
+    if "compaction/summary" in event_types:
+        earlier, later = projection["auditEvents"]
+        assert "reasoningEffort" not in earlier["data"]
+        assert later["data"]["reasoningEffort"] == "max"
     for event in projection["auditEvents"]:
         assert "surfaceOp" not in event
         assert "sourceEventSeqs" not in event

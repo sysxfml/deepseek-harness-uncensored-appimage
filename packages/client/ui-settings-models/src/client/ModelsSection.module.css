@@ -679,33 +679,21 @@
   display: none;
 }
 
-/* The start padding is wider than the rest: the row's fields begin at the
-   card's edge, while its end holds icon buttons whose glyphs sit inside their
-   own boxes. */
+/* The start padding is wider than the rest: the drag handle sits at the
+   start inset while the row grid itself fills the remaining width. */
 .modelEntry {
   container: model-row / inline-size;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px 28px;
-  column-gap: 6px;
+  display: block;
   position: relative;
   border: 0.5px solid var(--dsw-alias-border-l4);
   border-radius: var(--dsw-radius-lg);
   padding: 6px 6px 6px 34px;
 }
 
-/* A row with a field the last save refused: its head aligns to the top, so the
-   reason under one field does not move the other controls of the head. Folded,
-   the row hides the marked field, so its own outline carries the mark. */
+/* A row with a field the last save refused: folded, the row hides the marked
+   field, so its own outline carries the mark. */
 .modelEntry[data-invalid]:not(:has(> .modelRow[data-expanded])) {
   border-color: var(--dsw-alias-state-error-primary);
-}
-
-.modelEntry[data-invalid] > .modelRow {
-  align-items: start;
-}
-
-.modelEntry[data-invalid] > .modelRow > .iconButton {
-  margin-top: 2px;
 }
 
 /* A folded row is the drag source for reordering, as the Session panel's
@@ -737,7 +725,7 @@
 }
 
 .modelGrip:focus-visible {
-  outline: 2px solid var(--dsw-brand-blue);
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: -2px;
 }
 
@@ -753,23 +741,52 @@
   }
 }
 
+/* Align the row head to the top and offset the 28px icon buttons by 2px so
+   their centers match the 32px inputs, the first line of a wrapped summary,
+   and the absolute-positioned drag handle across single-line, wrapped, and
+   invalid states. */
 .modelRow {
   display: grid;
-  grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr) auto auto;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px 28px;
+  align-items: start;
   gap: 6px;
 }
 
-/* The folded row's text: the model ID, then the display name. It starts where
-   the ID field's text starts, so unfolding does not move the ID. */
+.modelRow > .iconButton {
+  margin-top: 2px;
+}
+
+/* The folded row's text: the model ID, then the display name, with any source
+   tags anchored to the trailing edge before the row action buttons.
+   It starts where the ID field's text starts, so unfolding does not move the ID. */
 .modelSummary {
   grid-column: 1 / 3;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
   min-height: 32px;
-  padding-left: 10px;
+  padding: 5px 0 5px 10px;
+}
+
+.modelSummaryText {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Higher specificity than ModelSourceBadges' static `.badges` so wrap and flex
+   overrides apply regardless of stylesheet load order. */
+.modelSummary > .modelRowBadges {
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+  min-width: 0;
+  margin-inline-start: auto;
 }
 
 .modelEntry:not([draggable='true']) .modelSummary {
@@ -818,6 +835,14 @@
 
   .modelSummary {
     grid-column: 1;
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  .modelSummary > .modelRowBadges {
+    flex: 0 1 auto;
+    justify-content: flex-start;
+    margin-inline-start: 0;
   }
 
   .modelSummaryName {
@@ -841,12 +866,16 @@
   }
 }
 
-/* The row's own grid leaves its right-hand columns free, so the source
-   badges sit there instead of squeezing the summary's id and name. */
-.modelSourceBadges {
-  grid-column: 2 / -1;
-  justify-self: end;
-  align-self: center;
+/* Expanded source badges sit left-aligned directly beneath the model identity
+   fields and wrap cleanly on narrow viewports. */
+.modelAdvanced > .modelAdvancedBadges {
+  grid-column: 1 / -1;
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .modelEntry[data-dragging] {
@@ -952,6 +981,12 @@
   grid-template-columns: subgrid;
   row-gap: 16px;
   padding: 16px 0 6px;
+}
+
+/* Keep source badges closer to the identity inputs above (6px + 2px = 8px)
+   than to the capacity fields below (16px row-gap). */
+.modelAdvanced[data-has-badges] {
+  padding-top: 2px;
 }
 
 /* Retry-policy fields under the mode select: codes and count, then the folded backoff values. */

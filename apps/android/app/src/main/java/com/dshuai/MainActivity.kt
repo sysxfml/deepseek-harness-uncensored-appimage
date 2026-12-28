@@ -5,15 +5,19 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
+import android.os.Message
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.Window
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
@@ -34,6 +38,7 @@ class MainActivity : ComponentActivity() {
     private val paths by lazy { RuntimePaths(applicationContext) }
     private lateinit var palette: Palette
     private lateinit var root: LinearLayout
+    private lateinit var browser: InAppBrowser
     private lateinit var rail: android.widget.ScrollView
     private lateinit var tabs: PanelTabs
     private lateinit var header: LinearLayout
@@ -112,9 +117,20 @@ class MainActivity : ComponentActivity() {
         palette = Palette(systemDark())
         header = row()
         tabs = PanelTabs(this)
-        development = Development(this, palette, ::updateTheme, { panels }, ::changePanel, ::storage, { multiple ->
-            if (multiple) launchPicker(webMultiple, arrayOf("*/*")) else launchPicker(webSingle, arrayOf("*/*"))
-        }) {
+        browser = InAppBrowser(this, palette) { applyChrome() }
+        development = Development(
+            this,
+            palette,
+            ::updateTheme,
+            { panels },
+            ::changePanel,
+            ::storage,
+            { multiple ->
+                if (multiple) launchPicker(webMultiple, arrayOf("*/*")) else launchPicker(webSingle, arrayOf("*/*"))
+            },
+            ::openBrowser,
+            ::openBrowserPopup,
+        ) {
             val owner = service
             if (owner == null || owner.state.value === HostState.Stopped) startLocal() else owner.startHost()
         }
@@ -171,11 +187,15 @@ class MainActivity : ComponentActivity() {
             }
         }
         arrangeWindow()
-        setContentView(root)
+        setContentView(FrameLayout(this).apply {
+            addView(root, FrameLayout.LayoutParams(FILL, FILL))
+            addView(browser, FrameLayout.LayoutParams(FILL, FILL))
+        })
         updateTheme(palette)
         deck.configure(panels)
         onBackPressedDispatcher.addCallback(this) {
             when {
+                browser.isOpen -> browser.back()
                 deck.active == 0 && development.dismissEditor() -> Unit
                 terminal.isShown && terminal.hideWindows() -> Unit
                 files.isShown && (deck.active == 2 || files.hasFocus()) && files.back() -> Unit
@@ -207,12 +227,40 @@ class MainActivity : ComponentActivity() {
         deck.compactLandscape = compact
     }
 
+    internal fun openBrowser(address: Uri) {
+        if (!isAllowedBrowserUrl(address.toString())) {
+            val scheme = address.scheme?.lowercase()
+            if (scheme == "http" || scheme == "https") notice(getString(R.string.browser_blocked))
+            return
+        }
+        window.decorView.windowToken?.let { token ->
+            getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(token, 0)
+        }
+        browser.open(address, notifyOnBlocked = true)
+    }
+
+    internal fun openBrowserPopup(result: Message, callbackOrigin: String?): Boolean {
+        window.decorView.windowToken?.let { token ->
+            getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(token, 0)
+        }
+        return browser.attachPopup(result, callbackOrigin)
+    }
+
     private fun applyChrome() {
         rail.visibility = if (mediaFullscreen || welcomeFullscreen) View.GONE else View.VISIBLE
-        val barsColor = if (welcomeFullscreen) welcomeBarColor else palette.paper
-        val lightBars = !welcomeFullscreen && !palette.dark
+        if (browser.isOpen) {
+            root.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            root.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            root.clearFocus()
+        } else {
+            root.descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
+            root.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        }
+        val welcomeBars = welcomeFullscreen && !browser.isOpen
+        val barsColor = if (welcomeBars) welcomeBarColor else if (browser.isOpen) palette.surface else palette.paper
+        val lightBars = !welcomeBars && !palette.dark
         window.statusBarColor = barsColor
-        window.navigationBarColor = barsColor
+        window.navigationBarColor = if (browser.isOpen) palette.paper else barsColor
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = lightBars
             isAppearanceLightNavigationBars = lightBars
@@ -240,6 +288,7 @@ class MainActivity : ComponentActivity() {
         development.theme(value)
         terminal.theme(value)
         files.theme(value)
+        browser.theme(value)
         renderHeader()
     }
 
@@ -476,6 +525,13 @@ class MainActivity : ComponentActivity() {
 
     private var tabStart: Float? = null
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (browser.isOpen) {
+            if (tabStart != null) {
+                deck.preview(0f)
+                tabStart = null
+            }
+            return super.dispatchTouchEvent(event)
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             val bounds = android.graphics.Rect()
             tabStart = if (rail.visibility == View.VISIBLE && header.getGlobalVisibleRect(bounds) &&
@@ -596,6 +652,13 @@ class MainActivity : ComponentActivity() {
 
     private fun handleShortcut(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            if (browser.isOpen) {
+                if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                    browser.close()
+                    return true
+                }
+                return false
+            }
             if (welcomeFullscreen) return false
             if (event.isCtrlPressed && event.isAltPressed && !event.isShiftPressed &&
                 event.metaState and KeyEvent.META_ALT_RIGHT_ON == 0) {
@@ -619,13 +682,21 @@ class MainActivity : ComponentActivity() {
         super.onConfigurationChanged(newConfig)
         arrangeWindow()
         development.systemThemeChanged()
+        browser.theme(palette)
+        browser.systemThemeChanged()
         if (!ready) updateTheme(Palette(systemDark(), palette.mode))
         renderHeader()
         deck.requestLayout()
     }
 
+    override fun onResume() {
+        super.onResume()
+        browser.resume()
+    }
+
     override fun onPause() {
         heldShortcuts.clear()
+        browser.pause()
         files.pause()
         super.onPause()
     }
@@ -634,6 +705,7 @@ class MainActivity : ComponentActivity() {
         homeDialogs.dispose()
         observation?.cancel()
         terminal.bind(null)
+        browser.dispose()
         development.close()
         files.dispose()
         if (bound) unbindService(connection)

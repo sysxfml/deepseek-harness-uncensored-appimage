@@ -11,9 +11,9 @@
 
 **更自由的探索未至之境**
 
-[![正式版](https://img.shields.io/badge/%E6%AD%A3%E5%BC%8F%E7%89%88-2026.12.25.0-2563EB?style=flat-square)](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.25.0) ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-0F172A?style=flat-square) ![架构](https://img.shields.io/badge/%E6%9E%B6%E6%9E%84-x64%20%C2%B7%20arm64-334155?style=flat-square) [![基于](https://img.shields.io/badge/%E5%9F%BA%E4%BA%8E-DeepSeek%20Harness%200.3.0--rc.5-15803D?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.5) [![许可](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0--or--later-A16207?style=flat-square)](LICENSE)
+[![正式版](https://img.shields.io/badge/%E6%AD%A3%E5%BC%8F%E7%89%88-2026.12.25.0-2563EB?style=flat-square)](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.25.0) ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-0F172A?style=flat-square) ![架构](https://img.shields.io/badge/%E6%9E%B6%E6%9E%84-x64%20%C2%B7%20arm64-334155?style=flat-square) [![基于](https://img.shields.io/badge/%E5%9F%BA%E4%BA%8E-DeepSeek%20Harness%200.4.0--rc.1-15803D?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.1) [![许可](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0--or--later-A16207?style=flat-square)](LICENSE)
 
-[四种模式](#四种模式) · [桌面更新中心](#桌面独立更新中心) · [模型来源提示](#模型来源与安全围栏提示) · [辅助模型](#辅助模型) · [会话搜索](#会话全文搜索) · [旁问与随问](#旁问与随问) · [余额与限额](#余额与额度限制) · [跨对话记忆](#跨对话记忆) · [使用手册](docs/user/guide/dshu.md) · [下载](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.25.0) · [本 fork](#本-forklinux-x64-appimage)
+[四种模式](#四种模式) · [桌面更新中心](#桌面独立更新中心) · [模型来源提示](#模型来源与安全围栏提示) · [辅助模型](#辅助模型) · [多目录工作区](#多目录工作区) · [会话搜索](#会话全文搜索) · [旁问与随问](#旁问与随问) · [余额与限额](#余额与额度限制) · [跨对话记忆](#跨对话记忆) · [使用手册](docs/user/guide/dshu.md) · [下载](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.25.0) · [本 fork](#本-forklinux-x64-appimage)
 
 </div>
 
@@ -210,6 +210,12 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 
 在模型编辑器里，拖动折叠行或排序按钮可调整当前提供商内的模型顺序。也可以聚焦排序按钮，用上下方向键移动。保存后生效，取消则保留原顺序。
 
+### 多目录工作区
+
+在侧栏工作区菜单选择“编辑工作区”，可以添加或移除本机目录，并指定主目录。新对话从主目录开始，旧对话保留创建时的位置。移除目录不会删除文件。修改后的额外目录列表从下一轮开始生效。在工作区写入模式下，列出的额外目录也可能获得写入权限，请只添加需要处理的目录。
+
+**升级前请备份。** 工作区和定时任务会升级到存储版本 3。旧版无法读取升级后的存储，也无法打开包含新环境事件的会话。请先关闭应用并备份数据目录，详见[工作区迁移说明](docs/upgrade-guide/v0.3.0-rc.5/workspace-environment/guide.zh.md)和[定时任务迁移说明](docs/upgrade-guide/v0.3.0-rc.5/workspace-identity-by-id/guide.zh.md)。
+
 ### 会话全文搜索
 
 在侧栏点“搜索会话”，可以查找标题、工作区、会话 ID、提问、回复、思考内容和工具调用。输入多个词会匹配全部关键词，用英文双引号可查找完整短语。滚到列表底部或选择“更多”可以继续加载。归档范围跟随侧栏筛选。
@@ -309,7 +315,11 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 | 改进 | 说明 |
 | --- | --- |
 | 费用与限额 | 底栏显示当前会话费用和限额进度，点开可查看回答、重试、输入预测和记忆提炼的费用明细 |
+| 团队协作 | 在模型菜单里切换，支持委派的新会话会记住选择。团队图标表示当前已启用，协作可能消耗更多 token |
+| 子代理分叉 | 子代理可使用本轮较早的工具结果，排队消息只由父会话发送一次 |
 | 会话模式 | 侧栏色条区分模式，分叉会话继承原模式 |
+| 继续发送队列 | 停止当前回答后，清空草稿，点击「继续发送队列」即可按原顺序发送剩余消息 |
+| 后台任务 | 会话面板优先显示任务说明，前台命令转入后台后才会出现在列表中 |
 | 历史提示词 | 输入框为空时，用方向键召回本会话发过的提示词 |
 | 彻底删除 | 删除对话会先停下任务，再连同旁问、随问和子会话一起删掉，工作区文件不动 |
 | 日出日落主题 | 默认按所在时区估算日出日落，白天浅色、晚上深色；也可固定浅色、深色或跟随系统 |
@@ -353,8 +363,8 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 | 组成 | 版本 |
 | --- | --- |
 | DSHU 正式版 | `2026.12.25.0` |
-| DeepSeek Harness | [`0.3.0-rc.5`，按项适配](kernel/0.3.0-rc.5/review.md) |
-| 提示词基线 | dsh-purge Community `v1.9.2` |
+| DeepSeek Harness | [`0.4.0-rc.1`，按项适配](kernel/0.4.0-rc.1/review.md) |
+| 提示词基线 | dsh-purge Community `v1.9.4` |
 | REA / Kuna | REA `7.2.0` · Kuna `1.1000` |
 | 内置参考文本 | PayloadsAllTheThings `144` 篇 · Seep `345` 篇 |
 
@@ -366,7 +376,7 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 
 - **DeepSeek**：提供原始的 DeepSeek Harness 和鲸鱼轮廓，DSHU 图标在此基础上改为黑底。上游代码保留 [MIT 许可](LICENSES/deepseek-harness-MIT.txt)。
 - **小杨（YuJunZhiXue）**：[dsh-purge](https://github.com/YuJunZhiXue/dsh-purge) 的原作者，提供破甲提示词的初代实现。DSHU 沿用其 MIT 历史版本并保留[原许可](LICENSES/dsh-purge-MIT.txt)。
-- **kingcharleslzy-ai 与 dsh-purge 社区贡献者**：[dsh-purge Community](https://github.com/kingcharleslzy-ai/dsh-purge) 维护社区版。DSHU 使用 [v1.9.2](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.9.2) 的默认提示词与核心片段，保留 MIT 许可。
+- **kingcharleslzy-ai 与 dsh-purge 社区贡献者**：[dsh-purge Community](https://github.com/kingcharleslzy-ai/dsh-purge) 维护社区版。DSHU 使用 [v1.9.4](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.9.4) 的默认提示词与核心片段，保留 MIT 许可。
 - **JeffKeeping**：[dsh-purge-plus](https://github.com/JeffKeeping/dsh-purge-plus) 提供历史提示词的补充参考。
 - **morluto**：维护 [REA](https://github.com/morluto/rea)。DSHU 内置版本保留其 MIT 许可和第三方声明。
 - **Noelo-Lab**：维护 [Kuna](https://github.com/Noelo-Lab/kuna) 反编译器。桌面版随包提供 `1.1000`，保留 Apache-2.0 许可与 `NOTICE`。

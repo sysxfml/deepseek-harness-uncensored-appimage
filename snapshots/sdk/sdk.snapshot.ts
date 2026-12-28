@@ -155,7 +155,6 @@ const SDK_ASSERTIONS: Readonly<Record<string, SdkAssertions>> = {
   'team-default-enabled': {
     expectedFinalResponse: 'TEAM_CONFIG_OK',
     patches: [
-      fileURLToPath(new URL('../../apps/cli/config/examples/team-mode.yml', import.meta.url)),
       fileURLToPath(new URL('./team-default-enabled/capture.cordis.yml', import.meta.url)),
     ],
     modelRequestsFile: 'team-requests.jsonl',
@@ -226,7 +225,7 @@ const SDK_ASSERTIONS: Readonly<Record<string, SdkAssertions>> = {
   },
   'minimal-image-compaction': {
     expectedFinalResponse: 'MINIMAL_IMAGE_OK',
-    expectedTools: { bash: ['command'], read_image: ['file_path'] },
+    expectedTools: { bash: ['command'], read_image: ['file_path'], working_directory: [] },
   },
   'session-title-after-turn': { patches: [titleToolsPatch] },
   'session-title-stability': { waitForProviderTitle: true, patches: [titleToolsPatch] },
@@ -834,6 +833,12 @@ async function runScenario(scenario: CorpusScenario): Promise<{
   const cwd = await realpath(await mkdtemp(join(workspaceParent, workspacePrefix)))
   if (fixedWidthCwd) expect(JSON.stringify(cwd)).toHaveLength(192)
   const dshHome = join(cwd, '.dsh')
+  if (scenario.name === 'team-default-enabled') {
+    // Start with the profile preference the Team switch persists.
+    const profile = join(dshHome, 'profiles', scenario.manifest.profile)
+    await mkdir(profile, { recursive: true })
+    await cp(new URL('../../apps/cli/config/examples/team-mode.yml', import.meta.url), join(profile, 'cordis.patch.yml'))
+  }
   const sessionsRoot = join(dshHome, 'sessions')
   const replayFixtures = recording ? [] : await hydrateReplayFixtures(scenario, cwd)
   const fixtureContents = await Promise.all((await fixtureFiles(scenario)).map(file => readFile(file, 'utf8')))
@@ -1611,6 +1616,12 @@ describe('TypeScript SDK snapshots over the jsonrpc runtime', () => {
         const notices = parentEvents.filter(event => event.type === 'user/message'
           && (event.data as JsonObject | undefined)?.source !== undefined
           && ((event.data as JsonObject).source as JsonObject).kind === 'subagent-settled')
+        if (assertions.dshSdkChild !== undefined) {
+          for (const log of ordered) {
+            const permissions = records(log.content).filter(event => event.type === 'permission/preset')
+            expect(permissions).toMatchObject([{ data: { preset: 'workspace-write' } }])
+          }
+        }
         const expectedCount = scenario.name === 'subagent-dsh-sdk-diagnostic' ? 2 : 1
         expect(notices).toHaveLength(expectedCount)
         const catalog = parentEvents.filter(event => event.type === 'subagent/catalog')

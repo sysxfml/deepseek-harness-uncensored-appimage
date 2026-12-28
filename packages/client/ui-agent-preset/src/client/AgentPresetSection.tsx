@@ -2,13 +2,13 @@
 import type { ReactNode } from 'react'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
-  Button, IconBrowseOutlineRegular, IconCheckOutlineRegular, IconDragDotsFillRegular, IconPlusOutlineRegular,
+  Button, IconBrowseOutlineRegular, IconCheckOutlineRegular, IconPlusOutlineRegular,
   IconWarningOutlineRegular, Modal, SegmentedControl, Tag, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ObservableSnapshot, SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { isSpecialModeId, sortSpecialModes } from '@deepseek-ai/dsh-agent-preset-registry/mode-order'
+import { sortSpecialModes } from '@deepseek-ai/dsh-agent-preset-registry/mode-order'
 import type { AgentPresetSectionState } from './section-store.ts'
 import { isBuiltInPreset, presetDisplayText } from './locales.ts'
 import { requiresCodingTools } from './settings-store.ts'
@@ -111,7 +111,11 @@ export function AgentPresetSection(props: AgentPresetSectionProps) {
   const chooseConfig = (id: string): void => {
     setConfigChoice(id)
     const panel = configPanel.current
-    if (panel !== null && typeof panel.scrollIntoView === 'function') panel.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+    if (panel !== null && typeof panel.scrollIntoView === 'function') {
+      const reduced = typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      panel.scrollIntoView({ block: 'start', behavior: reduced ? 'instant' : 'smooth' })
+    }
   }
   const [guide, setGuide] = useState<{
     content: NonNullable<ReturnType<typeof presetGuide>>
@@ -136,10 +140,7 @@ export function AgentPresetSection(props: AgentPresetSectionProps) {
     enabled: orderWritable && !state.saving,
     saveOrder: saveModeOrder,
   })
-  const mainPositions = new Map(cardOrder.items.map(item => item.row.id)
-    .filter(id => id === 'standard' || isSpecialModeId(id))
-    .map((id, index): [string, number] => [id, index + 1]))
-  const liveSpecialOrder = cardOrder.items.map(item => item.row.id).filter(isSpecialModeId)
+  const liveSpecialOrder = cardOrder.liveSpecialOrder
   const configRows = sortSpecialModes(
     state.rows.filter(row => configurableModes.includes(row.id)),
     liveSpecialOrder.length > 0 ? liveSpecialOrder : storedOrder,
@@ -199,23 +200,34 @@ export function AgentPresetSection(props: AgentPresetSectionProps) {
             // A locked or busy card stays focusable: activating it asks the
             // owner, which announces why the conversation keeps its mode.
             const blocked = !selected && (selectionLocked || current.busy)
-            const mainPosition = builtIn ? mainPositions.get(row.id) : undefined
-            const reorderControl = builtIn && orderWritable && isSpecialModeId(row.id)
+            const mainPosition = builtIn ? cardOrderState?.position : undefined
             return <li key={row.id} data-agent-preset-id={row.id}
+              data-pressing={cardOrderState?.pressing || undefined}
               data-dragging={cardOrderState?.dragging || undefined}
+              data-over-forbidden={cardOrderState?.overForbidden || undefined}
+              data-settling={cardOrderState?.settling || undefined}
+              data-shifting={cardOrderState?.shifting || undefined}
               data-drop-forbidden={cardOrderState?.forbidden || undefined}
               style={cardOrderState?.style}
               onPointerDown={cardOrderState?.onPointerDown}
+              onKeyDown={cardOrderState?.onKeyDown}
               className={[
                 css.card, row.broken === undefined ? undefined : css.cardBroken,
                 selected ? css.cardActive : undefined,
                 cardOrderState?.reorderable ? css.cardReorderable : undefined,
               ].filter(Boolean).join(' ')}>
               <button type="button" className={css.cardMain} aria-pressed={selected} data-mode-card-body
-                disabled={selected || (row.broken === undefined && state.saving)}
-                aria-disabled={row.broken !== undefined || blocked}
-                aria-label={`${selectionAction}: ${display.name}`} title={blocked ? t('modeSwitch.blocked') : selectionAction}
-                onClick={() => { if (row.broken === undefined) { if (!blocked) setConfigChoice(row.id); void selectCurrent(row.id) } }}>
+                disabled={(selected && !cardOrderState?.reorderable) || (row.broken === undefined && state.saving)}
+                aria-disabled={selected || row.broken !== undefined || blocked}
+                aria-label={`${selectionAction}: ${display.name}`}
+                aria-description={cardOrderState?.reorderable ? t('reorderModeHint') : undefined}
+                aria-keyshortcuts={cardOrderState?.reorderable ? 'ArrowLeft ArrowRight ArrowUp ArrowDown' : undefined}
+                title={blocked ? t('modeSwitch.blocked') : selectionAction}
+                onClick={() => {
+                  if (selected || row.broken !== undefined) return
+                  if (!blocked) setConfigChoice(row.id)
+                  void selectCurrent(row.id)
+                }}>
                 <span className={css.cardHead}>
                   {mainPosition === undefined ? null : <span className={css.orderBadge} data-mode-position={mainPosition} aria-hidden="true">{mainPosition}</span>}
                   <span className={css.cardIdentity}>
@@ -228,7 +240,9 @@ export function AgentPresetSection(props: AgentPresetSectionProps) {
                       {row.isDefault ? t('inUse') : t(builtIn ? 'builtInGroup' : 'customGroup')}
                     </Tag>
                   </span>
-                  {selected && <IconCheckOutlineRegular size={16} className={css.cardIcon} />}
+                  {cardOrderState?.forbidden
+                    ? <span className={css.pinnedHint}>{t('modePinned')}</span>
+                    : selected && <IconCheckOutlineRegular size={16} className={css.cardIcon} />}
                   {!builtIn && <code className={css.cardId} title={row.id}>{row.id}</code>}
                 </span>
                 <CardDescription text={display.description ?? t('noDescription')} />
@@ -251,19 +265,14 @@ export function AgentPresetSection(props: AgentPresetSectionProps) {
                     <IconBrowseOutlineRegular />
                   </button>
                 </Tooltip>
-                {reorderControl ? (
-                  <Tooltip label={t('reorderModeHint')} side="top" align="end" portal>
-                    <button type="button" className={css.iconButton} data-reorder-handle
-                      aria-label={t('reorderMode', { name: display.name })}
-                      aria-disabled={cardOrder.saving || state.saving || undefined}
-                      onKeyDown={(event) => { cardOrder.onHandleKeyDown(event, row.id) }}>
-                      <IconDragDotsFillRegular />
-                    </button>
-                  </Tooltip>
-                ) : null}
               </div>
             </li>
           })}
+          {builtIn && cardOrder.dropSlot !== null ? (
+            <li aria-hidden="true" data-drop-slot-mode={cardOrder.dropSlot.id}
+              data-hidden={cardOrder.dropSlot.hidden || undefined}
+              className={css.dropSlot} style={cardOrder.dropSlot.style} />
+          ) : null}
         </ul>}
         {entry}
       </section>
