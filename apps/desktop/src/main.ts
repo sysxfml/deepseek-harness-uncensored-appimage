@@ -76,6 +76,12 @@ import { DesktopAboutRouting } from './about-routing.ts'
 import { parseDesktopSessionItems } from './session-menu.ts'
 import { desktopRuntimeResources, type DesktopRuntimeResources } from './runtime-resources.ts'
 
+// A detached launch can leave the stdout/stderr pipes closed once the launcher exits. Log writes then
+// fail with EPIPE, and without a listener the stream machinery surfaces it as an uncaught exception
+// (electron-updater's periodic check logs through console.info), which pops the main-process error dialog.
+process.stdout.on('error', () => {})
+process.stderr.on('error', () => {})
+
 let focusPrimaryWindow = (): void => {}
 let stopForRecovery = async (): Promise<void> => { await stopOperationReports() }
 let shuttingDown = false
