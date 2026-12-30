@@ -15,7 +15,7 @@ import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { LOCALE_SETTINGS_NAMESPACE, LocaleSettingsSchema } from '@deepseek-ai/dsh-client-locale/src/locale-settings.ts'
 import { inject } from '../src/client/index.ts'
 import type { DeveloperToolsRowInjected } from '../src/client/DeveloperToolsRow.tsx'
-import type { PanelRowInjected, StorageRowInjected } from '../src/client/AndroidPanelRow.tsx'
+import type { AndroidActionRowInjected, AndroidSwitchRowInjected } from '../src/client/AndroidPanelRow.tsx'
 import { HostReleasePrompt, type HostReleasePromptInjected } from '../src/client/HostReleasePrompt.tsx'
 import { CloseLabel, HeaderContent, TriggerContent } from '../src/client/chrome.tsx'
 import type { DesktopChannelRowInjected, DesktopChannelToastInjected } from '../src/client/DesktopChannelRow.tsx'
@@ -113,7 +113,7 @@ describe('ui-settings-general apply', () => {
     expect(c.ctx.slots.spec('settings.general.item')).toEqual({ kind: 'list', scope: 'root' })
     // The shared developer-tool control and the version row belong to General; onboarding remains feature-owned.
     const generalRows = c.ctx.slots.entries('settings.general.item').filter(row => row.locale === NS)
-    expect(generalRows.map(row => row.options.id)).toEqual(['developer-tools', 'current-version'])
+    expect(generalRows.map(row => row.options.id)).toEqual(['developer-tools', 'environment-prompt', 'current-version'])
     expect(c.ctx.slots.entries('settings.general.item').find(row => row.options.id === 'current-version')!.inject).toBeUndefined()
     expect(c.ctx.slots.entries('settings.onboarding').filter(row => row.locale === NS)).toEqual([])
     const developer = developerToolsRowOf(c)
@@ -217,38 +217,53 @@ describe('ui-settings-general apply', () => {
     }
   })
 
-  it('shares Android panel choices with the local WebView and detaches on unload', async ({ mock, start }) => {
+  it('shares Android shell settings and actions with the local WebView and detaches on unload', async ({ mock, start }) => {
     const port: { postMessage: (value: string) => void; onmessage: ((event: MessageEvent) => void) | null } = {
       postMessage: vi.fn(), onmessage: null,
     }
     vi.stubGlobal('DshuPanels', port)
     onTestFinished(() => { vi.unstubAllGlobals() })
     const { c } = await client(mock, start)
-    const panels = () => c.ctx.slots.entries('settings.general.item').filter(row => row.options.id?.startsWith('android-'))
-    expect(panels().map(row => row.options.id)).toEqual(['android-terminal', 'android-files', 'android-storage'])
+    const rows = () => c.ctx.slots.entries('settings.general.item').filter(row => row.options.id?.startsWith('android-'))
+    expect(rows().map(row => row.options.id)).toEqual([
+      'android-storage',
+      'android-full-swipe',
+      'android-wake-lock',
+      'android-keepalive',
+      'android-connect',
+      'android-shortcuts',
+      'android-about',
+      'android-repair',
+      'android-stop',
+    ])
     expect(port.postMessage).toHaveBeenCalledWith('read')
-    const [terminal, files, storage] = panels().map(row => row.inject?.())
-    const manage = storage?.openStorage as StorageRowInjected['openStorage']
-    manage()
+    const byId = (id: string) => rows().find(row => row.options.id === id)!.inject?.()
+    ;(byId('android-storage')?.run as AndroidActionRowInjected['run'])()
     expect(port.postMessage).toHaveBeenLastCalledWith('storage')
-    const choices = (terminal?.hooks as PanelRowInjected['hooks']).panelPreferences
-    const setTerminal = terminal?.setPanel as PanelRowInjected['setPanel']
-    const setFiles = files?.setPanel as PanelRowInjected['setPanel']
-    const initial = { terminal: true, files: true }
+    ;(byId('android-shortcuts')?.run as AndroidActionRowInjected['run'])()
+    expect(port.postMessage).toHaveBeenLastCalledWith('shortcuts')
+    ;(byId('android-about')?.run as AndroidActionRowInjected['run'])()
+    expect(port.postMessage).toHaveBeenLastCalledWith('about')
+    const fullSwipe = byId('android-full-swipe')
+    const wakeLock = byId('android-wake-lock')
+    const stateStore = (fullSwipe?.hooks as AndroidSwitchRowInjected['hooks']).androidSettings
+    const setFullSwipe = fullSwipe?.setEnabled as AndroidSwitchRowInjected['setEnabled']
+    const setWakeLock = wakeLock?.setEnabled as AndroidSwitchRowInjected['setEnabled']
+    const initial = { fullSwipe: true, wakeLock: false, wakeLockAvailable: true }
     port.onmessage?.(new MessageEvent('message', { data: JSON.stringify(initial) }))
-    expect(choices.getSnapshot()).toEqual(initial)
-    setTerminal(false)
-    expect(port.postMessage).toHaveBeenLastCalledWith('terminal:off')
-    setFiles(false)
-    expect(port.postMessage).toHaveBeenLastCalledWith('files:off')
-    expect(choices.getSnapshot()).toEqual(initial)
+    expect(stateStore.getSnapshot()).toEqual(initial)
+    setFullSwipe(false)
+    expect(port.postMessage).toHaveBeenLastCalledWith('fullSwipe:off')
+    setWakeLock(true)
+    expect(port.postMessage).toHaveBeenLastCalledWith('wakeLock:on')
+    expect(stateStore.getSnapshot()).toEqual(initial)
     for (const data of ['{', '{}', null]) {
       port.onmessage?.(new MessageEvent('message', { data }))
-      expect(choices.getSnapshot()).toBeNull()
+      expect(stateStore.getSnapshot()).toBeNull()
     }
     await c.unload(SELF)
     expect(port.onmessage).toBeNull()
-    expect(panels()).toEqual([])
+    expect(rows()).toEqual([])
   })
 
   it('removes the Desktop channel row and shell subscription when its plugin unloads', async ({ mock, start }) => {
@@ -397,7 +412,7 @@ describe('ui-settings-general apply', () => {
       expect(ownEntries(c, name)[0]).not.toBe(before[index])
     })
     expect(c.ctx.slots.spec('settings.general.item')).toEqual({ kind: 'list', scope: 'root' })
-    expect(c.ctx.slots.entries('settings.general.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools', 'current-version'])
+    expect(c.ctx.slots.entries('settings.general.item').filter(row => row.locale === NS).map(row => row.options.id)).toEqual(['developer-tools', 'environment-prompt', 'current-version'])
     // The recovered registrations still ride the locale path.
     const english = localeView('en', 1)
     const chinese = localeView('zh', 2)

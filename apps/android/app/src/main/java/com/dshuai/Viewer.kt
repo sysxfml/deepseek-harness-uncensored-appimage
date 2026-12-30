@@ -10,8 +10,10 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.lifecycle.lifecycleScope
@@ -31,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /** Owns one open document and releases background work and codecs on close. */
 internal class Viewer(
@@ -43,6 +46,7 @@ internal class Viewer(
     private val close: () -> Unit,
 ) : LinearLayout(activity) {
     private val bar = context.row()
+    private val barDivider = context.divider(palette)
     private val body = FrameLayout(context)
     private val pictures = siblings.filter(::isImage)
     private val images by lazy {
@@ -59,6 +63,8 @@ internal class Viewer(
     private var job: Job? = null
     private var page = 0
     private var pageCount = 0
+    private var barHeightDp = 48
+    private var saveButton: ImageButton? = null
     val editing get() = code?.previewing == false
     private val title = context.label("", palette.ink).apply {
         setSingleLine()
@@ -68,15 +74,27 @@ internal class Viewer(
     init {
         orientation = VERTICAL
         item(bar, FILL, context.dp(48))
+        item(barDivider, FILL, context.dp(1))
         item(body, FILL, 0, 1f)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val heightDp = (MeasureSpec.getSize(heightMeasureSpec) / resources.displayMetrics.density).roundToInt()
+        val nextHeight = toolbarHeightDp(heightDp)
+        if (nextHeight != barHeightDp) {
+            barHeightDp = nextHeight
+            bar.layoutParams.height = context.dp(barHeightDp)
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     fun theme(value: Palette) {
         palette = value
-        bar.layoutParams.height = context.dp(48)
+        bar.layoutParams.height = context.dp(barHeightDp)
         title.textSize = 14f
         setBackgroundColor(value.paper)
-        bar.setBackgroundColor(value.surface)
+        bar.setBackgroundColor(value.paper)
+        barDivider.setBackgroundColor(value.hairline)
         title.setTextColor(value.ink)
         code?.theme(value)
         toolbar()
@@ -84,23 +102,37 @@ internal class Viewer(
 
     private fun updateTitle() {
         title.text = if (dirty) context.getString(R.string.file_changed_title, path.fileName) else path.fileName.toString()
+        saveButton?.imageTintList = android.content.res.ColorStateList.valueOf(if (dirty) palette.accent else palette.minor)
     }
 
     private fun toolbar() {
         bar.removeAllViews()
-        bar.item(context.icon(R.drawable.ic_close, R.string.close, palette) { back() }, WRAP)
+        saveButton = null
+        bar.item(context.icon(R.drawable.ic_back, R.string.close, palette) {
+            context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
+            back()
+        }.apply { imageTintList = android.content.res.ColorStateList.valueOf(palette.ink) }, WRAP)
         updateTitle()
         bar.item(title, 0, FILL, 1f)
         code?.let { entry ->
             if (entry.markdown) {
                 bar.item(context.button(context.getString(if (entry.previewing) R.string.edit else R.string.preview), palette) {
+                    if (!entry.previewing) {
+                        context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
+                    }
                     entry.present(!entry.previewing)
                     toolbar()
                 }, WRAP)
             }
             if (editing) {
-                bar.item(context.icon(R.drawable.ic_save, R.string.save, palette) { save() }, WRAP)
-                bar.item(context.icon(R.drawable.ic_search, R.string.search, palette) { entry.find() }, WRAP)
+                val saveBtn = context.icon(R.drawable.ic_save, R.string.save, palette) { save() }.apply {
+                    imageTintList = android.content.res.ColorStateList.valueOf(if (dirty) palette.accent else palette.minor)
+                }
+                saveButton = saveBtn
+                bar.item(saveBtn, WRAP)
+                bar.item(context.icon(R.drawable.ic_search, R.string.search, palette) { entry.find() }.apply {
+                    imageTintList = android.content.res.ColorStateList.valueOf(palette.minor)
+                }, WRAP)
             }
         }
         if (pageCount > 0) {
@@ -116,7 +148,7 @@ internal class Viewer(
             pageButton("›", R.string.page_forward, 1)
         }
         if (player != null) bar.item(context.button(context.getString(R.string.speed), palette) { speed(bar) }, WRAP)
-        bar.item(context.icon(R.drawable.ic_more_vertical, R.string.actions, palette) { anchor ->
+        bar.item(context.icon(R.drawable.ic_more_horizontal, R.string.actions, palette) { anchor ->
             val entry = code
             if (entry == null || !editing) menu(anchor, listOf(path)) else context.popup(anchor, palette) {
                 option(context.getString(R.string.undo)) { if (entry.editor.canUndo()) entry.editor.undo() }
@@ -242,6 +274,7 @@ internal class Viewer(
         view.player = engine
         view.setFullscreenButtonClickListener { full ->
             bar.visibility = if (full) GONE else VISIBLE
+            barDivider.visibility = bar.visibility
             activity.fullscreen(full)
         }
         body.addView(view)
@@ -301,8 +334,10 @@ internal class Viewer(
         if (bar.visibility == GONE) {
             activity.fullscreen(false)
             bar.visibility = VISIBLE
+            barDivider.visibility = VISIBLE
             return
         }
+        context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
         confirmStop(close)
     }
 

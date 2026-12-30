@@ -283,6 +283,35 @@ configure(presentation: { auto?: boolean }, owner: Fiber = this.ctx.fiber): () =
  */
 prepareDocument(): Promise<string>
 
+/** Read the profile patch YAML text for in-app editing.
+ * @returns Current YAML text of the active profile patch.
+ */
+readDocument(): Promise<string>
+
+/** Inspect the profile patch text, corruption state, and available checkpoints.
+ * @returns Stored YAML text, corruption diagnostics, and checkpoints newest first.
+ */
+inspectDocument(): Promise<DocumentInspection>
+
+/** Validate, save, and reconcile raw profile patch YAML text, recording an automatic checkpoint first.
+ * @param content - Complete YAML document to persist.
+ * @returns Updated checkpoint list after atomic persistence and Loader reconciliation.
+ */
+writeDocument(content: string): Promise<DocumentCheckpoint[]>
+
+/** Record a durable manual checkpoint of the current profile patch (or supplied text).
+ * @param label - Optional short label for this checkpoint.
+ * @param snapshotContent - Optional YAML content to snapshot instead of reading disk.
+ * @returns The created checkpoint and updated checkpoint list.
+ */
+createDocumentCheckpoint( label?: string, snapshotContent?: string, ): Promise<{ checkpoint: DocumentCheckpoint; checkpoints: DocumentCheckpoint[] }>
+
+/** Restore a previously recorded checkpoint and apply it live.
+ * @param id - Checkpoint identifier to restore.
+ * @returns Fresh document inspection after restore completes.
+ */
+restoreDocumentCheckpoint(id: string): Promise<DocumentInspection>
+
 /** Read active plugin schemas and their live values.
  * @param options Whether a read strips schema-declared secret fields.
  * @returns Forms keyed by unique profile entry ids.
@@ -310,6 +339,8 @@ async replace(ns: string, section: object, expectedRevision?: number): Promise<v
  */
 async mutate(ns: string, ops: readonly SettingsPathOp[], expectedRevision?: number): Promise<void>
 ```
+
+Types: [DocumentCheckpoint](boot.md) · [DocumentInspection](boot.md)
 
 Source: [`packages/settings/settings/src/index.ts`](../../packages/settings/settings/src/index.ts)
 
@@ -367,6 +398,42 @@ Host service backing the generated `ctx.remote.settings` namespace. Every remote
  * @throws RemoteError when no document exists, preparation fails, or opening fails.
  */
 @Remote async openSettingsDocument(signal: AbortSignal): Promise<SettingsDocumentOpenValue>
+
+/**
+ * Read the provider-owned configuration document, corruption diagnostics, and checkpoints for in-app editing.
+ * @param signal - caller lifetime; abort cancels the read before returning.
+ * @returns file basename, YAML content, validation state, and checkpoints without exposing Host directories.
+ * @throws RemoteError when no provider is mounted, preparation fails, or reading fails.
+ */
+@Remote async readSettingsDocument(signal: AbortSignal): Promise<SettingsDocumentContentValue>
+
+/**
+ * Validate, atomically persist, and reconcile edited configuration document text.
+ * Automatically records a pre-save checkpoint before replacing the file.
+ * @param content - full YAML text to write into the active profile patch.
+ * @param signal - caller lifetime; checked before beginning the write.
+ * @returns confirmation and updated checkpoint list after Loader reconciliation succeeds.
+ * @throws RemoteError when the payload is invalid, cancelled, or rejected by YAML/Loader validation.
+ */
+@Remote async writeSettingsDocument(content: string, signal: AbortSignal): Promise<SettingsDocumentSaveValue>
+
+/**
+ * Create a manual configuration checkpoint on the Host before editing or experimenting.
+ * @param label - optional short label describing the checkpoint.
+ * @param signal - caller lifetime; checked before recording.
+ * @returns the newly recorded checkpoint and updated checkpoint list.
+ * @throws RemoteError when the payload is invalid, cancelled, or checkpoint storage fails.
+ */
+@Remote async createSettingsCheckpoint( label: string | undefined, signal: AbortSignal, ): Promise<SettingsDocumentCheckpointValue>
+
+/**
+ * Restore a recorded configuration checkpoint, validating and applying it live through Loader.
+ * @param id - checkpoint identifier returned by `readSettingsDocument` or `createSettingsCheckpoint`.
+ * @param signal - caller lifetime; checked before starting the restore.
+ * @returns refreshed file basename, restored YAML content, and updated checkpoint list.
+ * @throws RemoteError when the id is invalid, missing, cancelled, or rejected by validation.
+ */
+@Remote async restoreSettingsCheckpoint(id: string, signal: AbortSignal): Promise<SettingsDocumentContentValue>
 ```
 
 Source: [`packages/api/settings-controller/src/index.ts`](../../packages/api/settings-controller/src/index.ts)

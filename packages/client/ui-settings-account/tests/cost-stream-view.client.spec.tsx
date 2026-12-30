@@ -247,3 +247,73 @@ it('still follows scroll events on older views without a resize observer', () =>
     vi.unstubAllGlobals()
   }
 })
+
+it('highlights incrementally settled rows, resets on scope switch, and skips bulk loads', () => {
+  vi.useFakeTimers()
+  try {
+    const base = [charge(main, main, 'main', row(1))]
+    const view = render(<CostStream {...props({ rows: base })} />)
+    expect(view.container.querySelectorAll('[data-fresh="true"]')).toHaveLength(0)
+
+    const second = [...base, charge(main, main, 'main', row(2))]
+    view.rerender(<CostStream {...props({ rows: second })} />)
+    expect(view.container.querySelectorAll('[data-fresh="true"]')).toHaveLength(1)
+
+    const third = [...second, charge(main, main, 'main', row(3))]
+    view.rerender(<CostStream {...props({ rows: third })} />)
+    expect(view.container.querySelectorAll('[data-fresh="true"]')).toHaveLength(1)
+
+    act(() => { vi.advanceTimersByTime(1_700) })
+    expect(view.container.querySelectorAll('[data-fresh="true"]')).toHaveLength(0)
+
+    const fourth = [...third, charge(main, main, 'main', row(4))]
+    view.rerender(<CostStream {...props({ rows: fourth })} />)
+    expect(view.container.querySelectorAll('[data-fresh="true"]')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: t('cost.byRequest') }))
+    expect(view.container.querySelectorAll('[data-fresh="true"]')).toHaveLength(0)
+
+    const bulk = [...fourth, ...Array.from({ length: 25 }, (_, i) => charge(main, main, 'main', row(i + 10)))]
+    view.rerender(<CostStream {...props({ rows: bulk })} />)
+    expect(view.container.querySelectorAll('[data-fresh="true"]')).toHaveLength(0)
+
+    const fifth = [...bulk, charge(main, main, 'main', row(40))]
+    view.rerender(<CostStream {...props({ rows: fifth })} />)
+    expect(view.container.querySelectorAll('[data-fresh="true"]')).toHaveLength(1)
+    view.unmount()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('collapses filters behind the toggle on narrow stream columns and marks non-main turn groups', () => {
+  const callbacks: (() => void)[] = []
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) { callbacks.push(callback) }
+    observe() {}
+    disconnect() {}
+  })
+  try {
+    const btwRows = [
+      charge(main, main, 'main', row(1, { durationMs: 450 })),
+      charge(other, main, 'btw', row(2, { model: 'pro', durationMs: 2_500 })),
+    ]
+    const view = render(<CostStream {...props({ id: main, rows: btwRows })} />)
+    const streamSection = view.container.querySelector<HTMLElement>('section')!
+    Object.defineProperty(streamSection, 'clientWidth', { value: 360, configurable: true })
+    act(() => { for (const callback of callbacks) callback() })
+
+    expect(screen.queryByPlaceholderText(t('cost.filter'))).toBeNull()
+    const toggle = screen.getByRole('button', { name: t('cost.filtersToggle') })
+    fireEvent.click(toggle)
+    const search = screen.getByPlaceholderText(t('cost.filter'))
+    fireEvent.change(search, { target: { value: 'pro' } })
+    expect(screen.getByRole('button', { name: `${t('cost.filtersToggle')} (1)` })).toBeTruthy()
+
+    const heads = view.container.querySelectorAll('[data-kind="head"]')
+    expect(heads).toHaveLength(1)
+    expect(heads[0]?.textContent).toContain(t('cost.btw'))
+    view.unmount()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

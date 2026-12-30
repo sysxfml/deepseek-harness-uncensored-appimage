@@ -1,5 +1,5 @@
 /* Chart primitives of the cost panel: the ring, pie, stacked area and heat grid share one reading surface. */
-.chart { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.chart { container-type: inline-size; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .head { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; min-width: 0; }
 .title { margin: 0; color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 500; }
 .axis {
@@ -12,6 +12,7 @@
   font-size: 12px;
 }
 .figure { position: relative; min-width: 0; touch-action: pan-y; }
+.figure[data-scrub='true'] { cursor: crosshair; }
 .figure:focus-visible { outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: 1px; }
 .arcs { display: block; width: 100%; max-width: 160px; height: auto; margin-inline: auto; }
 .area { display: block; width: 100%; height: 132px; }
@@ -25,6 +26,7 @@
   font-size: 12px;
 }
 .legendItem { display: inline-flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
+.legendItem[data-interactive='true'] { cursor: pointer; }
 .legendItem[data-selected='true'] { color: var(--dsw-alias-label-primary); }
 .legendName { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; corner-shape: round; }
@@ -39,10 +41,19 @@
 .heatCorner, .heatHead, .heatRowHead {
   padding: 0;
   color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 400;
   text-align: start;
 }
-.heatRowHead { width: 56px; padding-inline-end: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heatCorner, .heatRowHead { width: 56px; padding-inline-end: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heatHead { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.heatTable[data-dense='true'] .heatCorner,
+.heatTable[data-dense='true'] .heatRowHead { width: 38px; padding-inline-end: 4px; }
 .heatCell { height: 18px; padding: 0; border-radius: var(--dsw-radius-xs); background: var(--dsw-alias-bg-layer-2); }
 .heatCell[data-selected='true'] { outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: -2px; }
+@container (max-width: 480px) {
+  .heatTable[data-dense='true'] { border-spacing: 1.5px; }
+  .heatTable[data-dense='true'] .heatHead { font-size: 10px; overflow: visible; }
+  .heatTable[data-dense='true'] .heatHead[data-major='false'] { color: transparent; }
+  .heatTable[data-dense='true'] .heatCell { height: 16px; }
+}

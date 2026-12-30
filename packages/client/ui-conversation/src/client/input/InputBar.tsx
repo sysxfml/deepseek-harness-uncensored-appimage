@@ -419,11 +419,16 @@ export const InputBar = memo(function InputBar({
 
   const onToggleCommandMenu = (): void => {
     if (keyboard === undefined) return
-    // The menu is a combobox over the editor, so the keyboard has to be there
-    // before the launcher opens it: activating the button from the keyboard
-    // leaves focus on the button, and restoring it afterwards would re-track an
-    // empty draft and close the menu again.
-    if (editor !== null) focusDraftEditor(editor, revealSelection)
+    // The menu is a combobox over the editor, so on desktop the keyboard moves
+    // there before opening. On mobile touch devices, keeping or raising the
+    // soft keyboard crushes the `+` menu; dismiss active editor focus on tap
+    // while typing `/` or `@` still keeps the keyboard open for filtering.
+    if (isMobileDevice()) {
+      const active = document.activeElement
+      if (active instanceof HTMLElement && cardRef.current?.contains(active)) active.blur()
+    } else if (editor !== null) {
+      focusDraftEditor(editor, revealSelection)
+    }
     toggleCommandMenu?.(keyboard.caretSpan())
   }
 
@@ -605,7 +610,9 @@ export const InputBar = memo(function InputBar({
                 aria-haspopup="listbox"
                 aria-expanded={commandMenuOpen}
                 disabled={locked || toggleCommandMenu === undefined}
-                onMouseDown={keepFocus}
+                onMouseDown={(event) => {
+                  if (!isMobileDevice()) keepFocus(event)
+                }}
                 onClick={onToggleCommandMenu}
               >
                 <IconPlusOutlineMedium size={14} />

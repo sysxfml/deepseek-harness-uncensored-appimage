@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef } from 'react'
 import type { KeyboardEventHandler, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-import { IconCloseOutlineRegular, IconWarningOutlineRegular } from './icons/index.tsx'
+import { IconChevronLeftOutlineRegular, IconCloseOutlineRegular, IconWarningOutlineRegular } from './icons/index.tsx'
 import { useModalLayer } from './useModalLayer.ts'
+import { useFullPageModal, useMobileSheet, useSheetSwipeDismiss } from './useMobileSheet.ts'
 import { useOverlayPresence } from './useOverlayPresence.ts'
 import css from './Modal.module.css'
 
@@ -22,6 +23,10 @@ interface ModalBaseProps {
   onKeyDownCapture?: KeyboardEventHandler<HTMLDivElement>
   backdropBlur?: boolean
   enter?: 'rise' | 'fade'
+  /** Present as a bottom-anchored sheet on narrow/short touch screens; tablets and desktop stay centered. */
+  mobileSheet?: boolean
+  /** Fill the viewport edge-to-edge on phone viewports (<= 600px); tablets and desktop stay centered. */
+  mobileFullscreen?: boolean
 }
 
 type ModalProps = ModalBaseProps & (
@@ -53,15 +58,21 @@ type ModalProps = ModalBaseProps & (
  * @param props.headless - render children directly in the card (no default
  * header/close/body chrome); mask, card, Escape, and aria-label remain.
  * @param props.onKeyDownCapture - handle a nested dialog's keys before the document Escape listeners.
+ * @param props.mobileSheet - dock as a bottom sheet on phone/short-landscape touch viewports.
+ * @param props.mobileFullscreen - expand edge-to-edge on phone viewports (<= 600px).
  * @returns The overlay tree, retained inert for a 120 ms exit after closing; reduced motion removes it immediately.
  */
 export function Modal({
   open, onClose, title, closeLabel, description, children, footer, className, contentClassName,
   onKeyDownCapture, headless = false, compactHeight = false, backdropBlur = true, shortcutModal, tone, enter = 'rise',
+  mobileSheet = false, mobileFullscreen = false,
 }: ModalProps) {
   const dialog = useRef<HTMLDivElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const present = useOverlayPresence(open)
+  const mobileFullscreenActive = useFullPageModal() && mobileFullscreen
+  const mobileSheetActive = useMobileSheet() && mobileSheet && !mobileFullscreenActive
+  const sheetSwipe = useSheetSwipeDismiss({ enabled: mobileSheetActive && open, onClose, sheetRef: dialog })
   useLayoutEffect(() => {
     const element = root.current
     // Reopened exit paint must regain DOM order before keyboard ownership and focus.
@@ -82,24 +93,40 @@ export function Modal({
         data-shortcut-modal={shortcutModal}
         data-enter={enter}
         data-compact-height={compactHeight || undefined}
+        data-mobile-sheet-modal={mobileSheet ? 'true' : undefined}
+        data-mobile-sheet-active={mobileSheetActive ? 'true' : undefined}
+        data-mobile-fullscreen-modal={mobileFullscreen ? 'true' : undefined}
+        data-mobile-fullscreen-active={mobileFullscreenActive ? 'true' : undefined}
         className={clsx(css.dialog, !headless && tone === 'warning' && css.warning, className)}
         role={open ? 'dialog' : undefined}
         aria-modal={open || undefined}
         aria-label={title}
       >
+        {mobileSheetActive && (
+          <div className={css.sheetHandle} data-sheet-drag="" aria-hidden="true" {...sheetSwipe}>
+            <span className={css.sheetGrip} />
+          </div>
+        )}
         {headless
           ? children
           : (
             <>
               <div className={clsx(css.content, contentClassName)}>
-                <div className={css.header}>
+                <div className={css.header} {...(mobileSheetActive ? sheetSwipe : undefined)}>
+                  {mobileFullscreenActive && (
+                    <button type="button" className={css.mobileBack} aria-label={closeLabel} onClick={onClose}>
+                      <IconChevronLeftOutlineRegular size={18} />
+                    </button>
+                  )}
                   <h2 className={css.title}>
                     {tone === 'warning' && <IconWarningOutlineRegular size={18} className={css.warningIcon} aria-hidden="true" />}
                     {title}
                   </h2>
-                  <button type="button" className={css.close} aria-label={closeLabel} onClick={onClose}>
-                    <IconCloseOutlineRegular size={14} />
-                  </button>
+                  {!mobileFullscreenActive && (
+                    <button type="button" className={css.close} aria-label={closeLabel} onClick={onClose}>
+                      <IconCloseOutlineRegular size={14} />
+                    </button>
+                  )}
                 </div>
                 {description !== undefined && description !== '' && (
                   <p className={css.description}>{description}</p>

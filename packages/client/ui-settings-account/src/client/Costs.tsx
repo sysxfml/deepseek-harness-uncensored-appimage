@@ -5,7 +5,7 @@
  * read stands in while that stream is unavailable.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Modal, StateDot, useNarrowViewport } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -57,6 +57,8 @@ type ReportProps = Shared & Pick<PropsRuntime<'shell.overlay'>, 'useSessions' | 
 }
 
 const REFETCH_COALESCE_MS = 1_500
+/** Container width at or below which the report collapses into the tabbed single-column view. */
+const SINGLE_COLUMN_WIDTH = 740
 /** Address of the shared ledger stream; every reader of one panel shares one open stream. */
 const COST_STREAM_ADDRESS = 'dsh-resource://cost-stream/ledger'
 
@@ -78,6 +80,20 @@ function Report({ id, revision, running = false, useSessions, useResource, t, us
   const [tick, update] = useState(0)
   const [clock, setNow] = useState(Date.now)
   const [period, choosePeriod] = useState<SpendPeriod>('1d')
+  const narrow = useNarrowViewport()
+  const reportRef = useRef<HTMLDivElement>(null)
+  const [reportWidth, setReportWidth] = useState(0)
+  useEffect(() => {
+    const element = reportRef.current
+    if (element === null || typeof ResizeObserver === 'undefined') return
+    const measure = (): void => { setReportWidth(element.clientWidth) }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => { observer.disconnect() }
+  }, [])
+  const singleColumn = reportWidth > 0 ? reportWidth <= SINGLE_COLUMN_WIDTH : narrow
+  const [mobileTab, setMobileTab] = useState<'charts' | 'stream'>('charts')
   const layoutState = useLayout(state => state)
   const range = layoutState.layout.range
   const session = id !== undefined
@@ -204,23 +220,64 @@ function Report({ id, revision, running = false, useSessions, useResource, t, us
     setNow(Date.now())
   }, [id, scopeVersion, refreshLimits])
   return (
-    <div className={css.report} data-conversation-composer-overlay={id ? '' : undefined} aria-busy={loading || undefined}>
+    <div
+      ref={reportRef}
+      className={css.report}
+      data-conversation-composer-overlay={id ? '' : undefined}
+      data-conversation-composer-hidden={id ? '' : undefined}
+      data-mobile-tab={singleColumn ? mobileTab : undefined}
+      aria-busy={loading || undefined}
+    >
       <div className={css.body}>
-        <div className={css.columns}>
-          <section className={css.left} aria-label={t('cost.panel')}>
-            <CostTimeBar range={range} session={session} now={now} earliest={earliest}
-              change={(next) => { void layoutWrites.range(next) }} t={t} />
-            <CostWidgetScope value={widgetProps}>
-              <CostGrid layout={layoutState.layout} render={renderWidget} failed={layoutState.failed}
-                editable={layoutState.writable} change={(widgets) => { void layoutWrites.widgets(widgets) }}
-                preset={(preset) => { void layoutWrites.preset(preset) }} discard={layoutWrites.discard} t={t} />
-            </CostWidgetScope>
-          </section>
-          <div className={css.right}>
-            <CostStream id={id} rows={rows} live={live} billed={billed} label={label} showSession={showSession}
-              saveCsv={saveCsv} unavailable={unavailable.length} loading={loading} refreshing={refreshing}
-              failures={failures} refresh={refresh} t={t} />
+        {singleColumn && (
+          <div className={css.mobileTabsBar}>
+            <div className={css.mobileTabs} role="tablist" aria-label={t('cost.viewMode')}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === 'charts'}
+                className={css.mobileTabButton}
+                onClick={() => { setMobileTab('charts') }}
+              >
+                <span>{t('cost.mobileCharts')}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === 'stream'}
+                className={css.mobileTabButton}
+                onClick={() => { setMobileTab('stream') }}
+              >
+                <span>{t('cost.mobileStream')}</span>
+                {live.length > 0 && (
+                  <span className={css.mobileLiveBadge}>
+                    <StateDot state="ongoing" size={10} />
+                    <span>{live.length}</span>
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
+        )}
+        <div className={css.columns}>
+          {(!singleColumn || mobileTab === 'charts') && (
+            <section className={css.left} aria-label={t('cost.panel')}>
+              <CostTimeBar range={range} session={session} now={now} earliest={earliest}
+                change={(next) => { void layoutWrites.range(next) }} t={t} />
+              <CostWidgetScope value={widgetProps}>
+                <CostGrid layout={layoutState.layout} render={renderWidget} failed={layoutState.failed}
+                  editable={layoutState.writable} change={(widgets) => { void layoutWrites.widgets(widgets) }}
+                  preset={(preset) => { void layoutWrites.preset(preset) }} discard={layoutWrites.discard} t={t} />
+              </CostWidgetScope>
+            </section>
+          )}
+          {(!singleColumn || mobileTab === 'stream') && (
+            <div className={css.right}>
+              <CostStream id={id} rows={rows} live={live} billed={billed} label={label} showSession={showSession}
+                saveCsv={saveCsv} unavailable={unavailable.length} loading={loading} refreshing={refreshing}
+                failures={failures} refresh={refresh} fill t={t} />
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -241,6 +298,6 @@ export function SessionCosts(props: PropsRuntime<'conversation.view'> & Shared) 
 /** @param props - Account menu visibility and owner callbacks. @returns Account report with a fixed, accessible close action. */
 export function AccountCosts(props: PropsRuntime<'shell.overlay'> & Shared) {
   const open = props.useCostsOpen(value => value)
-  return <Modal open={open} title={props.t('cost.title')} closeLabel={props.t('close')} onClose={props.closeCosts} enter="fade"
+  return <Modal open={open} mobileFullscreen title={props.t('cost.title')} closeLabel={props.t('close')} onClose={props.closeCosts} enter="fade"
     className={css.dialog as string} contentClassName={css.content as string}>{open && <Report {...props} />}</Modal>
 }

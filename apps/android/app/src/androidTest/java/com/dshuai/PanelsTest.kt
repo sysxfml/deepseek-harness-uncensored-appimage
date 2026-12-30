@@ -115,8 +115,14 @@ class PanelsTest {
             assertFalse(HostState.Preparing(100).toolsReady)
             assertTrue(HostState.Launching.toolsReady)
             assertFalse(HostState.Maintaining(R.string.home_restoring).toolsReady)
-            val development = Development(context, Palette(false), {}, { PanelPreferences(true, true) },
-                { _, _ -> }, { opened++ }, { false }) { fail("Unexpected retry") }
+            val development = Development(
+                context,
+                Palette(false),
+                { _, _ -> },
+                { AndroidShellSettings(fullSwipe = true, wakeLock = false, wakeLockAvailable = true) },
+                { action -> if (action == "storage") opened++ },
+                { false },
+            ) { fail("Unexpected retry") }
             val manage = views(development).filterIsInstance<android.widget.TextView>()
                 .single { it.text == context.getString(R.string.storage) }
             assertEquals(View.GONE, manage.visibility)
@@ -142,7 +148,6 @@ class PanelsTest {
             val context = instrumentation.targetContext
             val deck = PanelDeck(context).apply {
                 repeat(3) { addView(View(context).apply { isFocusableInTouchMode = true; isClickable = true }) }
-                setSplit(true)
                 configure(PanelPreferences(terminal = true, files = true))
             }
             val width = context.dp(1024)
@@ -155,50 +160,15 @@ class PanelsTest {
             layout()
             deck.show(1)
             layout()
-            assertTrue(deck.paired)
-            assertTrue(deck.getChildAt(0).right < deck.getChildAt(1).left)
-            deck.setSplit(false)
-            layout()
-            assertFalse(deck.paired)
             assertEquals(0, deck.getChildAt(1).left)
             assertEquals(width, deck.getChildAt(1).width)
             assertEquals(View.INVISIBLE, deck.getChildAt(0).visibility)
-            deck.setSplit(true)
-            layout()
-            assertTrue(deck.getChildAt(0).right < deck.getChildAt(1).left)
-            val selected = mutableListOf<Int>()
-            deck.onSideSelected = { selected += deck.active }
-            var reloaded = false
-            deck.onLayoutChanged = { reloaded = true }
-            fun tap(x: Float) {
-                val time = SystemClock.uptimeMillis()
-                for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-                    val event = MotionEvent.obtain(time, time, action, x, height * .5f, 0)
-                    try { deck.dispatchTouchEvent(event) } finally { event.recycle() }
-                }
-            }
-            tap(width * .25f)
-            assertEquals(0, deck.active)
-            assertEquals(1, deck.secondary)
-            tap(width * .75f)
-            assertEquals(1, deck.active)
-            assertTrue(deck.getChildAt(0).requestFocus())
-            assertEquals(listOf(0, 1, 0), selected)
-            assertFalse(reloaded)
             deck.configure(PanelPreferences(terminal = false, files = true))
             layout()
-            assertEquals(2, deck.secondary)
-            assertTrue(deck.getChildAt(2).right < deck.getChildAt(0).left)
-            tap(width * .25f)
-            assertEquals(2, deck.active)
-            deck.setSplit(false, 2)
+            deck.show(2)
             layout()
             assertEquals(width, deck.getChildAt(2).width)
-            deck.setSplit(true, 2)
-            layout()
-            assertTrue(deck.getChildAt(2).right < deck.getChildAt(0).left)
             deck.configure(PanelPreferences(terminal = false, files = false))
-            assertFalse(deck.paired)
             assertEquals(0, deck.active)
         }
     }
@@ -206,7 +176,7 @@ class PanelsTest {
     private fun withPanels(test: (ActivityScenario<MainActivity>, WebView, PtyView) -> Unit) {
         val context = instrumentation.targetContext
         val saved = prefs.all
-        prefs.edit().remove("terminal").remove("files").putBoolean("paired", false).putBoolean("fullSwipe", true).apply()
+        prefs.edit().remove("terminal").remove("files").putBoolean("fullSwipe", true).apply()
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         try {
             var restarted = false
@@ -235,7 +205,7 @@ class PanelsTest {
                 scenario.close()
             }
             prefs.edit().apply {
-                for (name in listOf("terminal", "files", "paired", "fullSwipe")) {
+                for (name in listOf("terminal", "files", "fullSwipe")) {
                     val previous = saved[name]
                     if (previous is Boolean) putBoolean(name, previous) else remove(name)
                 }
@@ -407,32 +377,6 @@ class PanelsTest {
                 checkNavigation(activity)
                 assertNull(canvas.mTermSession)
             }
-            checkEventually(30_000) {
-                scenario.onActivity {
-                    if (browser.url?.endsWith("/") == true) {
-                        browser.evaluateJavascript("window.DshuPanels?.postMessage('terminal:off')", null)
-                    }
-                }
-                pager.pages == listOf(2, 0)
-            }
-            swipe(pager, false)
-            checkEventually { pager.active == 2 && !browser.isShown }
-            assertNull(canvas.mTermSession)
-            scenario.onActivity { activity -> shortcut(activity, KeyEvent.KEYCODE_2) }
-            checkEventually(30_000) {
-                scenario.onActivity {
-                    if (browser.url?.endsWith("/") == true) {
-                        browser.evaluateJavascript("window.DshuPanels?.postMessage('files:off')", null)
-                    }
-                }
-                pager.pages == listOf(0)
-            }
-            swipe(pager, true)
-            assertEquals(0, pager.active)
-            scenario.onActivity {
-                browser.evaluateJavascript("DshuPanels.postMessage('terminal:on');DshuPanels.postMessage('files:on')", null)
-            }
-            checkEventually { pager.pages == listOf(2, 0, 1) }
             assertEquals(PanelPreferences(true, true), PanelPreferences.read(prefs))
             assertNull(canvas.mTermSession)
             var initial = 0
@@ -469,6 +413,8 @@ class PanelsTest {
                 printed
             }
             scenario.onActivity { activity ->
+                assertTrue(canvas.textInput)
+                beforeIme(activity, KeyEvent.KEYCODE_I, shift = true)
                 assertFalse(canvas.textInput)
                 beforeIme(activity, KeyEvent.KEYCODE_I, shift = true)
                 assertTrue(canvas.textInput)
@@ -498,30 +444,22 @@ class PanelsTest {
                 }
                 committed
             }
-            if (!pager.paired) {
-                swipe(pager, false)
-                checkEventually { pager.active == 0 && !canvas.isShown }
-                swipe(pager, false)
-                checkEventually { pager.active == 2 && !browser.isShown }
-                swipe(pager, true)
-                checkEventually { pager.active == 0 && !pager.getChildAt(2).isShown }
-                swipe(pager, true)
-                checkEventually { pager.active == 1 && !browser.isShown }
-                assertSame(shell, canvas.mTermSession)
-            }
+            swipe(pager, false)
+            checkEventually { pager.active == 0 && !canvas.isShown }
+            swipe(pager, false)
+            checkEventually { pager.active == 2 && !browser.isShown }
+            swipe(pager, true)
+            checkEventually { pager.active == 0 && !pager.getChildAt(2).isShown }
+            swipe(pager, true)
+            checkEventually { pager.active == 1 && !browser.isShown }
+            assertSame(shell, canvas.mTermSession)
             scenario.onActivity { activity ->
                 shortcut(activity, KeyEvent.KEYCODE_1)
                 val deck = views(activity.window.decorView).filterIsInstance<PanelDeck>().single()
                 assertTrue(deck.getChildAt(2).isShown)
-                if (deck.wide && !deck.paired) shortcut(activity, KeyEvent.KEYCODE_B)
             }
             instrumentation.waitForIdleSync()
             scenario.onActivity { activity ->
-                val deck = views(activity.window.decorView).filterIsInstance<PanelDeck>().single()
-                if (deck.wide) {
-                    assertTrue(browser.isShown)
-                    assertTrue(kotlin.math.abs(deck.width / 2 - browser.width) < activity.dp(3))
-                }
                 activity.requestedOrientation = if (initial == Configuration.ORIENTATION_LANDSCAPE)
                     ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             }
@@ -543,6 +481,8 @@ class PanelsTest {
                 beforeIme(activity, KeyEvent.KEYCODE_T, shift = true)
                 assertFalse(previousInput.commitText("不要串到下一窗口", 1))
                 assertNotSame(shell, canvas.mTermSession)
+                assertTrue(canvas.textInput)
+                beforeIme(activity, KeyEvent.KEYCODE_I, shift = true)
                 assertFalse(canvas.textInput)
                 val second = canvas.mTermSession
                 assertTrue(shell.isRunning)
@@ -624,7 +564,9 @@ class PanelsTest {
             }
             assertEquals("true", isolated.get(10, java.util.concurrent.TimeUnit.SECONDS))
             instrumentation.runOnMainSync {
-                requireNotNull(browserOverlay?.activeWebView).evaluateJavascript("document.getElementById('next').click()", null)
+                // Use loadUrl rather than a gestureless JS link click so Chromium's history
+                // manipulation intervention does not mark the first entry skippable on back().
+                requireNotNull(browserOverlay?.activeWebView).loadUrl("$origin/oauth/callback?step=2")
             }
             checkEventually {
                 var navigated = false
@@ -693,16 +635,16 @@ class PanelsTest {
         withPanels { scenario, browser, _ ->
             dismissWelcome(scenario, browser)
             lateinit var origin: String
+            val btnMounted = java.util.concurrent.CompletableFuture<String>()
             scenario.onActivity { activity ->
                 val uri = android.net.Uri.parse(requireNotNull(browser.url))
                 origin = "${uri.scheme}://${uri.encodedAuthority}"
                 // Simulate BrowserLogin preopening about:blank on user tap, navigating to OAuth callback, then closing popup.
-                val down = SystemClock.uptimeMillis()
                 browser.evaluateJavascript("""
                     (() => {
                       const btn = document.createElement('button');
                       btn.id = '__test_oauth_btn';
-                      btn.style.cssText = 'position:fixed;left:0;top:0;width:80px;height:80px;z-index:99999';
+                      btn.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:2147483647;pointer-events:auto';
                       btn.addEventListener('click', () => {
                         window.__testPopup = window.open('about:blank', '_blank');
                         if (window.__testPopup) {
@@ -710,20 +652,68 @@ class PanelsTest {
                         }
                       });
                       document.body.appendChild(btn);
+                      return 'mounted';
                     })()
-                """.trimIndent(), null)
-                val tapDown = MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, 20f, 20f, 0)
-                val tapUp = MotionEvent.obtain(down, down + 20, MotionEvent.ACTION_UP, 20f, 20f, 0)
-                try {
-                    browser.dispatchTouchEvent(tapDown)
-                    browser.dispatchTouchEvent(tapUp)
-                } finally {
-                    tapDown.recycle()
-                    tapUp.recycle()
-                }
+                """.trimIndent(), btnMounted::complete)
             }
+            assertEquals("\"mounted\"", btnMounted.get(10, java.util.concurrent.TimeUnit.SECONDS))
+            scenario.waitFor { it.hasWindowFocus() && browser.isShown && browser.width > 0 && browser.height > 0 }
             fun overlay(activity: MainActivity) = views(activity.window.decorView).filterIsInstance<InAppBrowser>().single()
-            scenario.waitFor { overlay(it).isOpen && overlay(it).activeWebView != null }
+            // Wait two animation frames so the compositor commits the new button's hit-test region before tapping.
+            scenario.onActivity {
+                browser.evaluateJavascript(
+                    "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r('ready')))).then(v => { window.__testReady = v; })",
+                    null,
+                )
+            }
+            checkEventually(5_000) {
+                val done = java.util.concurrent.CompletableFuture<String>()
+                scenario.onActivity { browser.evaluateJavascript("window.__testReady || ''", done::complete) }
+                done.get(2, java.util.concurrent.TimeUnit.SECONDS) == "\"ready\""
+            }
+            val props = arrayOf(MotionEvent.PointerProperties().apply {
+                id = 0
+                toolType = MotionEvent.TOOL_TYPE_FINGER
+            })
+            var attempt = 0
+            checkEventually(20_000) {
+                var opened = false
+                var tapX = 0f
+                var tapY = 0f
+                scenario.onActivity { activity ->
+                    opened = overlay(activity).isOpen && overlay(activity).activeWebView != null
+                    if (!opened && activity.hasWindowFocus() && browser.width > 0 && browser.height > 0) {
+                        val location = IntArray(2)
+                        browser.getLocationOnScreen(location)
+                        tapX = location[0] + browser.width / 2f
+                        tapY = location[1] + browser.height / 2f
+                    }
+                }
+                if (opened) return@checkEventually true
+                if (tapX > 0f && tapY > 0f && attempt++ % 5 == 0) {
+                    val coords = arrayOf(MotionEvent.PointerCoords().apply {
+                        x = tapX
+                        y = tapY
+                        pressure = 1f
+                        size = 1f
+                    })
+                    val down = SystemClock.uptimeMillis()
+                    val tapDown = MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, 1, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+                    try {
+                        instrumentation.sendPointerSync(tapDown)
+                    } finally {
+                        tapDown.recycle()
+                    }
+                    SystemClock.sleep(35)
+                    val tapUp = MotionEvent.obtain(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, 1, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+                    try {
+                        instrumentation.sendPointerSync(tapUp)
+                    } finally {
+                        tapUp.recycle()
+                    }
+                }
+                false
+            }
             val bridgeCheck = java.util.concurrent.CompletableFuture<String>()
             scenario.onActivity { activity ->
                 requireNotNull(overlay(activity).activeWebView).evaluateJavascript(

@@ -3,26 +3,32 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write apps/android/README.md
 /:
-  en: 4864060114e34e85
-  zh: 864a2e33d6061baf
+  en: 17588f3336047d10
+  zh: 44c024aac2ec055b
 /dshu-for-android:
-  en: f5c23059c9bbcbd3
-  zh: 5d401fb10b666824
-/dshu-for-android/use-the-app:
-  en: 151fdc7d1e14d917
-  zh: 3aa73c3e93af0b95
-/dshu-for-android/storage-and-updates:
-  en: 4a312a32e0b50958
-  zh: 5ed0ca28b236c1d2
-/dshu-for-android/storage-and-updates/projects-and-conversations:
-  en: e6c41f9a314beb02
-  zh: ed8bdacc1ad4b1b8
-/dshu-for-android/storage-and-updates/fedora-system:
-  en: d674c6852586cf1c
-  zh: 135ba3dc078eeabe
-/dshu-for-android/build-and-verify:
-  en: c39703c234a7db9f
-  zh: ed7a91d21bfede51
+  en: 42af841a2502520b
+  zh: fa9667b6c556619b
+/dshu-for-android/three-panels:
+  en: f67f345b21109631
+  zh: e62de7b457c46a68
+/dshu-for-android/built-in-fedora:
+  en: 004d2e6e31a70c6a
+  zh: d61f927c48af4f47
+/dshu-for-android/phones-and-tablets:
+  en: d4f50b152ff9f7c6
+  zh: f1d4fe3e6826d575
+/dshu-for-android/typing-chinese-on-a-keyboard:
+  en: 9ab75b047e4a15fa
+  zh: 4edcfb8eb909aec3
+/dshu-for-android/background-work:
+  en: e9cd9cf5b45f8e4a
+  zh: 9ce7f1584a7b4e6d
+/dshu-for-android/backups-and-updates:
+  en: 49121ce0a4b23259
+  zh: f34b02e49cf03236
+/dshu-for-android/build-it-yourself:
+  en: 443672fbeff5342c
+  zh: 6ffcf3f69d3ceb71
 /dshu-for-android/limitations:
-  en: 29edcfce06ca41bc
-  zh: 914cf99708260b9a
+  en: 26f5a085d51523a6
+  zh: 630abbfb10597f3f

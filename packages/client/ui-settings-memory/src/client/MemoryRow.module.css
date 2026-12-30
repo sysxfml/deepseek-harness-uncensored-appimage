@@ -56,6 +56,27 @@
   margin-left: auto;
 }
 
+@media (max-width: 600px) {
+  .row {
+    padding: 14px 0;
+  }
+
+  .rowHeader {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .rowHeader > .rowText {
+    flex: 1 1 100%;
+  }
+
+  .rowHeader > .rowActions {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+}
+
 /* The dependent option sits inside the row on an inset fill, so it reads as
    part of memory rather than as a separate General preference. */
 .subRow {
@@ -83,6 +104,18 @@
   overflow-y: auto;
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+}
+
+@media (max-width: 600px), (any-pointer: coarse) and (max-width: 960px), (any-pointer: coarse) and (max-height: 820px) {
+  .dialog {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .panel {
+    max-height: none;
+    flex: 1 1 auto;
+  }
 }
 
 .filters {

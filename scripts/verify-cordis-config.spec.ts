@@ -4,10 +4,11 @@
  * metadata field must stay static, and a disabled expression must parse.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { loadCordisYaml } from './cordis-yaml.ts'
 import {
   bundleManifestPaths,
   bundlePluginDependencyErrors,
@@ -71,6 +72,22 @@ describe('verify-cordis-config metadata expressions', () => {
       '[0]',
     )
     expect(problems.some(problem => problem.includes('[0].disabled: disabled expression does not parse'))).toBe(true)
+  })
+
+  it('rejects a config !!js expression that does not parse as JavaScript', () => {
+    const problems = metadataExpressionErrors(
+      { id: 'workspace-controller', config: { documentsDirectory: { __jsExpr: 'process.env.HOME ?' } } },
+      '[0]',
+    )
+    expect(problems.some(problem => problem.includes('[0].config.documentsDirectory: config expression does not parse'))).toBe(true)
+  })
+
+  it('parses the shipped Android overlay and rejects unquoted ternary !!js scalars', () => {
+    const parsed = loadCordisYaml(readFileSync(join(import.meta.dirname, '..', 'apps/android/runtime/android.overlay.yml'), 'utf8'))
+    expect(Array.isArray(parsed)).toBe(true)
+    expect(() => loadCordisYaml(
+      '- id: workspace-controller\n  config:\n    documentsDirectory: !!js process.env.HOME ? `${process.env.HOME}/work` : undefined\n',
+    )).toThrow()
   })
 })
 

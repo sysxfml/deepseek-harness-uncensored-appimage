@@ -14,8 +14,9 @@ from archive import Archive
 import bootstrap
 import documents
 import fedora
+import host
 from native import check_elf
-from prepare import verify_fedora
+from prepare import verify_fedora, verify_nim
 from sources import ANDROID, ABIS, PREFIX
 
 
@@ -32,6 +33,19 @@ class PackagingTests(unittest.TestCase):
         self.assertIn("export DSHU_LOCAL_LINKS=1", (ANDROID / "runtime/fedora.sh").read_text())
         with self.assertRaises(ValueError):
             bootstrap.local_backing(sample.replace(b"dirfd.", b"changed."))
+
+    def test_fedora_launcher_shadows_unreadable_sysfs_and_host_ships_cli_wrappers(self):
+        launcher = (ANDROID / "runtime/fedora.sh").read_text(encoding="utf-8")
+        self.assertIn("dshu-sys-empty", launcher)
+        self.assertIn("/sys/class/hwmon", launcher)
+        self.assertIn("/sys/class/thermal", launcher)
+        self.assertIn("/sys/devices/system/cpu:/sys/devices/system/cpu", launcher)
+        self.assertEqual(set(host.CLI_WRAPPERS), {"bin/fastfetch", "bin/btop", "bin/python", "bin/vim"})
+        self.assertIn("--logo-type small --logo-position top", host.CLI_WRAPPERS["bin/fastfetch"])
+        self.assertIn("check_temp = False", host.CLI_WRAPPERS["bin/btop"])
+        self.assertIn("-p 1", host.CLI_WRAPPERS["bin/btop"])
+        self.assertIn("/usr/bin/python3", host.CLI_WRAPPERS["bin/python"])
+        self.assertIn("/usr/bin/nvim", host.CLI_WRAPPERS["bin/vim"])
 
     def test_prefix_relocation_never_changes_elf_size(self):
         old = b"#!/data/data/com.termux/files/usr/bin/bash\n\x00/data/user/0/com.termux/files/home"
@@ -71,6 +85,26 @@ class PackagingTests(unittest.TestCase):
                 else:
                     check_elf(abi, arch, binary)
 
+    def test_android_overlay_disables_browser_network_pause_for_loopback_host(self):
+        overlay = (ANDROID / "runtime/android.overlay.yml").read_text(encoding="utf-8")
+        self.assertIn("id: connection", overlay)
+        self.assertIn("trustedHosts: !!js ctx.webStartup.trustedHosts", overlay)
+        self.assertIn("followBrowserNetwork: false", overlay)
+        self.assertIn("id: workspace-controller", overlay)
+        self.assertIn('documentsDirectory: !!js "process.env.HOME ? `${process.env.HOME}/work` : undefined"', overlay)
+
+    def test_runtime_scripts_compile_and_keep_unix_line_endings(self):
+        runtime = ANDROID / "runtime"
+        for name in ("supervise.py", "documents.py", "system_image.py", "home_backup.py"):
+            source = (runtime / name).read_bytes()
+            self.assertNotIn(b"\r\n", source, f"{name} must use LF line endings")
+            compile(source, name, "exec")
+        for name in ("fedora.sh", "dsh.sh", "fish_prompt.fish", "android.overlay.yml"):
+            self.assertNotIn(b"\r\n", (runtime / name).read_bytes(), f"{name} must use LF line endings")
+        for wrapper, script in host.CLI_WRAPPERS.items():
+            self.assertNotIn("\r\n", script, f"{wrapper} must use LF line endings")
+            self.assertTrue(script.startswith("#!/bin/sh\n"), f"{wrapper} must start with #!/bin/sh")
+
     def test_lock_contains_both_toolchains_without_external_paths(self):
         rows = (ANDROID / "runtime/termux.lock").read_text().splitlines()
         self.assertEqual(rows, sorted(set(rows), key=lambda row: row.split()[1]))
@@ -89,8 +123,12 @@ class PackagingTests(unittest.TestCase):
                 self.assertRegex(checksum, r"^[0-9a-f]{64}$")
                 self.assertTrue(filename.endswith((f".{arch}.rpm", ".noarch.rpm")))
             names = {name.rsplit("-", 2)[0] for name, _, _ in packages}
-            self.assertTrue({"fish", "nodejs24", "nodejs24-npm", "git-core", "python3-pip", "openssh-clients",
-                             "ripgrep", "jq", "fd-find", "tmux", "sqlite"} <= names)
+            self.assertTrue({"fish", "nodejs24", "nodejs24-full-i18n", "nodejs24-npm", "git-core", "python3-pip", "python3-devel",
+                             "openssh-clients", "ripgrep", "jq", "fd-find", "tmux", "sqlite", "sqlite-devel",
+                             "valkey", "postgresql", "mariadb", "fastfetch", "btop", "neovim", "bat", "fzf",
+                             "zoxide", "eza", "git-delta", "lazygit", "just", "yq", "uv", "ruff", "ruby",
+                             "lua", "luajit", "gcc", "gcc-c++", "make", "cmake", "ninja-build", "ccache",
+                             "patch", "gdb-minimal", "zig", "zig-libs", "rust", "cargo", "golang"} <= names)
 
     def test_fedora_checks_the_pinned_architecture_and_payload(self):
         from unittest.mock import patch
@@ -102,6 +140,12 @@ class PackagingTests(unittest.TestCase):
                                        ("arm64-v8a", image, "0" * 64)]:
                 with self.assertRaisesRegex(ValueError, "Fedora image checksum"):
                     verify_fedora(abi, BytesIO(data), claimed.encode())
+        with patch.dict(fedora.NIM_SUMS, {"aarch64": checksum}):
+            verify_nim("arm64-v8a", BytesIO(image), checksum.encode())
+            for abi, data, claimed in [("x86_64", image, checksum), ("arm64-v8a", b"modified", checksum),
+                                       ("arm64-v8a", image, "0" * 64)]:
+                with self.assertRaisesRegex(ValueError, "Nim archive checksum"):
+                    verify_nim(abi, BytesIO(data), claimed.encode())
 
     def test_archive_rejects_link_escape_duplicate_and_absolute_paths(self):
         import archive

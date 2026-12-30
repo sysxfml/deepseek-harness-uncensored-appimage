@@ -45,7 +45,8 @@ def verify_archive(path, abi):
                 (GENERATED / "common/assets/notices" / (license_name + ".txt")).write_bytes(text)
         else:
             for entry in ("node_modules/@deepseek-ai/dsh/lib/bin.js", "packages.json", "documents.py",
-                          "system_image.py", "home_backup.py", "supervise.py", "bin/dsh", "bin/dsh-uncensored", "bin/pnpm"):
+                          "system_image.py", "home_backup.py", "supervise.py", "android.overlay.yml",
+                          "bin/dsh", "bin/dsh-uncensored", "bin/pnpm"):
                 if entry not in names:
                     raise ValueError(f"Incomplete Host: {entry}")
         if path.with_suffix(".sha256").read_text().split() != [digest(path), str(size)]:
@@ -68,6 +69,8 @@ def verify_apk(path, abi):
                 raise ValueError("Stale APK asset: " + name)
         with apk.open("assets/" + fedora.ASSET) as image:
             verify_fedora(abi, image, apk.read("assets/fedora.sha256"))
+        with apk.open("assets/" + fedora.NIM_ASSET) as nim_image:
+            verify_nim(abi, nim_image, apk.read("assets/nim.sha256"))
         with apk.open("assets/packages.zip") as packages:
             expected = (GENERATED / abi / "assets/packages.sha256").read_bytes()
             if apk.read("assets/packages.sha256") != expected or hashlib.file_digest(
@@ -93,6 +96,13 @@ def verify_fedora(abi, image, checksum):
     expected = fedora.SUMS[ABIS[abi][0]]
     if checksum.decode("ascii").strip() != expected or hashlib.file_digest(image, "sha256").hexdigest() != expected:
         raise ValueError("Fedora image checksum mismatch")
+
+
+def verify_nim(abi, image, checksum):
+    """Reject a stale, modified or wrong-architecture Nim archive even if its bundled hash was replaced."""
+    expected = fedora.NIM_SUMS[ABIS[abi][0]]
+    if checksum.decode("ascii").strip() != expected or hashlib.file_digest(image, "sha256").hexdigest() != expected:
+        raise ValueError("Nim archive checksum mismatch")
 
 
 def main():

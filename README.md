@@ -11,9 +11,9 @@
 
 **更自由的探索未至之境**
 
-[![正式版](https://img.shields.io/badge/%E6%AD%A3%E5%BC%8F%E7%89%88-2026.12.25.0-2563EB?style=flat-square)](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.25.0) ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-0F172A?style=flat-square) ![架构](https://img.shields.io/badge/%E6%9E%B6%E6%9E%84-x64%20%C2%B7%20arm64-334155?style=flat-square) [![基于](https://img.shields.io/badge/%E5%9F%BA%E4%BA%8E-DeepSeek%20Harness%200.4.0--rc.1-15803D?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.1) [![许可](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0--or--later-A16207?style=flat-square)](LICENSE)
+[![正式版](https://img.shields.io/badge/%E6%AD%A3%E5%BC%8F%E7%89%88-2026.12.25.0-2563EB?style=flat-square)](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.25.0) ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-0F172A?style=flat-square) ![架构](https://img.shields.io/badge/%E6%9E%B6%E6%9E%84-x64%20%C2%B7%20arm64-334155?style=flat-square) [![基于](https://img.shields.io/badge/%E5%9F%BA%E4%BA%8E-DeepSeek%20Harness%200.4.0--rc.2-15803D?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.2) [![许可](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0--or--later-A16207?style=flat-square)](LICENSE)
 
-[四种模式](#四种模式) · [桌面更新中心](#桌面独立更新中心) · [模型来源提示](#模型来源与安全围栏提示) · [辅助模型](#辅助模型) · [多目录工作区](#多目录工作区) · [会话搜索](#会话全文搜索) · [旁问与随问](#旁问与随问) · [余额与限额](#余额与额度限制) · [跨对话记忆](#跨对话记忆) · [使用手册](docs/user/guide/dshu.md) · [下载](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.25.0) · [本 fork](#本-forklinux-x64-appimage)
+[四种模式](#四种模式) · [桌面更新中心](#桌面独立更新中心) · [模型来源提示](#模型来源与安全围栏提示) · [辅助模型](#辅助模型) · [多目录工作区](#多目录工作区) · [会话搜索](#会话全文搜索) · [旁问与随问](#旁问与随问) · [余额与限额](#余额与额度限制) · [费用面板](#费用面板) · [跨对话记忆](#跨对话记忆) · [使用手册](docs/user/guide/dshu.md) · [Android 版](apps/android/README.zh.md) · [下载](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.25.0) · [本 fork](#本-forklinux-x64-appimage)
 
 </div>
 
@@ -33,9 +33,9 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 
 **DeepSeek Harness Uncensored（DSHU）** 是基于 DeepSeek Harness 的桌面智能体工作台。破甲提示词已经内置，装好就是**开箱即用的破甲体验**，不用再自己找提示词、改配置。软件开发、网络安全、逆向工程和创作写作各有一套专属模式，选好模式就能直接上手。
 
-另外还有几项日常用得上的增强：任务运行中也能提问的**旁问**和**随问**、双栏品牌**桌面独立更新中心**、**模型来源与安全围栏提示**、余额曲线、可选额度限制、跨对话记忆，以及帮你补全后半句的输入预测。
+另外还有几项日常用得上的增强：任务运行中也能提问的**旁问**和**随问**、双栏品牌**桌面独立更新中心**、**模型来源与安全围栏提示**、余额曲线、可选额度限制、**费用面板**、跨对话记忆，以及帮你补全后半句的输入预测。
 
-**[Android 测试版](apps/android/README.zh.md)** 支持手机横竖屏、平板双栏和外接键盘。文件、开发和多窗口 fish 终端共用同一套 Fedora 45 环境。使用说明包含构建步骤、加密个人备份与系统镜像恢复方法。
+手机和平板也能用。Android 版把整套 DSHU 和一个 Fedora 45 开发环境装进一个应用，智能体直接在设备上读写文件、执行命令，不用 Root，接上键盘还能在终端里打中文。目前还在测试，见 [DSHU for Android](apps/android/README.zh.md)。
 
 ## 四种模式
 
@@ -299,6 +299,22 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 >
 > “重置限额统计”只是把本地计数清零，不会充值，也不会退回提供方已经扣掉的钱。余额、费用和限额都是本地估算，*不是账单*。
 
+### 费用面板
+
+余额只告诉你还剩多少，费用面板告诉你花在了哪儿。在会话顶部切到“费用”页签，看的是当前对话，连同它的旁问和随问；想看本机全部对话，从账号菜单打开“费用”。
+
+左边是图表，右边是逐条流水。每次模型请求都记一笔，回答、重试、标题生成和输入预测分开列，新的一笔会实时出现在最下面。
+
+- **时间范围**：拖动顶部的滑块，图表、流水和导出内容一起跟着变。
+- **图表**：总览、模型与路由、时间与强度、会话与额度、构成与分布，五套布局随时切换。也可以打开组件库自己搭，添加、删除、拖动排序、调整大小都行。
+- **流水**：可以按轮次、按时间分组，也可以逐条看，支持搜索、筛选和导出 CSV。
+- **余额对账**：把这段时间余额减少的金额和本机估算的费用放在一起比。同一账号在别处也有消费时，两边会有差额。
+
+<img src="docs/assets/dshu/costs.webp" alt="会话的费用页签：左侧按模型和计费组成统计，右侧为逐条计费流水">
+<p align="center"><sub>会话里的“费用”页签：左边看模型和计费组成，右边看每次请求花了多少（示例数据）</sub></p>
+
+金额按当前费率估算。查不到费率的请求标为“未定价”，只计次数。窗口较窄时，图表和流水会分成两页。
+
 ### 跨对话记忆
 
 在 **设置 → 通用 → 跨对话记忆** 开启后，对话可以保存项目约定、个人偏好和写作设定，之后按工作区与模式检索。默认关闭。关闭后停止新的检索、保存和提炼，已有记忆仍可手动管理。例如，在写作对话中保存人物设定后，同一工作区的新写作对话可以沿用它。编辑设定后，新对话可读到修订版。停用记录后，它会退出新对话的检索范围。
@@ -320,6 +336,7 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 | 会话模式 | 侧栏色条区分模式，分叉会话继承原模式 |
 | 继续发送队列 | 停止当前回答后，清空草稿，点击「继续发送队列」即可按原顺序发送剩余消息 |
 | 后台任务 | 会话面板优先显示任务说明，前台命令转入后台后才会出现在列表中 |
+| 配置编辑器 | 在没有桌面环境的设备上，点设置里的「打开配置文件」会打开内置 YAML 编辑器。每次保存前自动备份，也可以手动创建存档点 |
 | 历史提示词 | 输入框为空时，用方向键召回本会话发过的提示词 |
 | 彻底删除 | 删除对话会先停下任务，再连同旁问、随问和子会话一起删掉，工作区文件不动 |
 | 日出日落主题 | 默认按所在时区估算日出日落，白天浅色、晚上深色；也可固定浅色、深色或跟随系统 |
@@ -353,6 +370,7 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 | 文档 | 内容 |
 | --- | --- |
 | [使用手册](docs/user/guide/dshu.md) | 第一个任务、各模式用法、默认值、数据恢复、故障排查和功能入口速查 |
+| [Android 版](apps/android/README.zh.md) | 三个面板、内置 Fedora、键盘输入、备份更新和自行构建 |
 | [模型配置](docs/user/guide/providers.zh.md) | 模型提供方、凭据与自定义接口 |
 | [模式资料](packages/client/ui-mode-materials/README.zh.md) · [REA 接入](packages/mcp/rea/README.zh.md) | 专项功能的技术说明 |
 | [本版验收记录](.agents/requirements/2026-12-25-release-acceptance.md) · [开发清单](.agents/TODO.md) | 发行验收和后续计划 |
@@ -363,10 +381,18 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 | 组成 | 版本 |
 | --- | --- |
 | DSHU 正式版 | `2026.12.25.0` |
-| DeepSeek Harness | [`0.4.0-rc.1`，按项适配](kernel/0.4.0-rc.1/review.md) |
-| 提示词基线 | dsh-purge Community `v1.9.4` |
+| DeepSeek Harness | [`0.4.0-rc.2`，按项适配](kernel/0.4.0-rc.2/review.md) |
+| 提示词基线 | dsh-purge Community `v1.9.9` |
 | REA / Kuna | REA `7.2.0` · Kuna `1.1000` |
 | 内置参考文本 | PayloadsAllTheThings `144` 篇 · Seep `345` 篇 |
+
+## 赞助
+
+我们相信自由软件运动的精神。
+
+DSHU 支持赞助。你可以通过 [爱发电（ifdian.net/a/WaterRun）](https://ifdian.net/a/WaterRun) 自愿表达支持，用于补贴日常开发成本；提一条 Issue 甚至 PR，也是同样的支持。DSHU 是遵循 [GPL-3.0-or-later](LICENSE) 协议的自由开源软件，全部代码、模式与功能对所有人平等开放。无论是否赞助，每个人享有的软件与自由完全一致。
+
+<p align="center"><a href="https://ifdian.net/a/WaterRun"><img src="docs/assets/dshu/sponsor-afdian.webp" width="660" alt="DSHU 爱发电自愿赞助卡片（ifdian.net/a/WaterRun），遵循 GPL-3.0-or-later"></a></p>
 
 ## Credit
 
@@ -376,7 +402,7 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 
 - **DeepSeek**：提供原始的 DeepSeek Harness 和鲸鱼轮廓，DSHU 图标在此基础上改为黑底。上游代码保留 [MIT 许可](LICENSES/deepseek-harness-MIT.txt)。
 - **小杨（YuJunZhiXue）**：[dsh-purge](https://github.com/YuJunZhiXue/dsh-purge) 的原作者，提供破甲提示词的初代实现。DSHU 沿用其 MIT 历史版本并保留[原许可](LICENSES/dsh-purge-MIT.txt)。
-- **kingcharleslzy-ai 与 dsh-purge 社区贡献者**：[dsh-purge Community](https://github.com/kingcharleslzy-ai/dsh-purge) 维护社区版。DSHU 使用 [v1.9.4](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.9.4) 的默认提示词与核心片段，保留 MIT 许可。
+- **kingcharleslzy-ai 与 dsh-purge 社区贡献者**：[dsh-purge Community](https://github.com/kingcharleslzy-ai/dsh-purge) 维护社区版。DSHU 使用 [v1.9.9](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.9.9) 的默认提示词与核心片段，保留 MIT 许可。
 - **JeffKeeping**：[dsh-purge-plus](https://github.com/JeffKeeping/dsh-purge-plus) 提供历史提示词的补充参考。
 - **morluto**：维护 [REA](https://github.com/morluto/rea)。DSHU 内置版本保留其 MIT 许可和第三方声明。
 - **Noelo-Lab**：维护 [Kuna](https://github.com/Noelo-Lab/kuna) 反编译器。桌面版随包提供 `1.1000`，保留 Apache-2.0 许可与 `NOTICE`。

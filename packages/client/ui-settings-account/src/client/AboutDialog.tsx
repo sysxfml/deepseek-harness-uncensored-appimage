@@ -1,6 +1,6 @@
 /** Build identity and this fork's GitHub release status. */
 import { useEffect, useRef, useState } from 'react'
-import { Button, FishLogo, IconCloseOutlineRegular, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, FishLogo, IconChevronLeftOutlineRegular, IconCloseOutlineRegular, Modal, useFullPageModal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { AccountMenuProps } from './AccountMenu.tsx'
 import { GitHubIcon } from './GitHubIcon.tsx'
 import { checkRelease } from './release-check.ts'
@@ -12,6 +12,37 @@ import css from './AboutDialog.module.css'
 const UPSTREAM_REPOSITORY = 'https://github.com/deepseek-ai/deepseek-harness'
 const PURGE_REPOSITORY = process.env.DSH_CLIENT_PURGE_REPO ?? 'https://github.com/kingcharleslzy-ai/dsh-purge'
 const releaseLabels = { major: 'aboutMajor', minor: 'aboutMinor', patch: 'aboutPatch' } as const satisfies Record<ReleaseSeverity, string>
+
+interface AndroidOssLink {
+  readonly name: string
+  readonly href: string
+}
+
+const ANDROID_LINUX_PROJECTS: readonly AndroidOssLink[] = [
+  { name: 'Fedora Linux 45', href: 'https://fedoraproject.org/misc/' },
+  { name: 'PRoot', href: 'https://github.com/termux/proot' },
+  { name: 'PRoot-Distro', href: 'https://github.com/termux/proot-distro' },
+  { name: 'Termux', href: 'https://github.com/termux/termux-app' },
+  { name: 'fish', href: 'https://fishshell.com/' },
+]
+
+const ANDROID_NATIVE_PROJECTS: readonly AndroidOssLink[] = [
+  { name: 'Material Files', href: 'https://github.com/zhanghai/MaterialFiles' },
+  { name: 'Sora Editor', href: 'https://github.com/Rosemoe/sora-editor' },
+  { name: 'Markwon', href: 'https://github.com/noties/Markwon' },
+  { name: 'Coil', href: 'https://github.com/coil-kt/coil' },
+  { name: 'Zip4j', href: 'https://github.com/srikanth-lingala/zip4j' },
+  { name: 'AndroidX Media3', href: 'https://github.com/androidx/media' },
+]
+
+interface AndroidPanelsBridge {
+  postMessage(message: string): void
+}
+
+function readAndroidPanelsBridge(): AndroidPanelsBridge | undefined {
+  const candidate = (globalThis as typeof globalThis & { DshuPanels?: AndroidPanelsBridge }).DshuPanels
+  return typeof candidate?.postMessage === 'function' ? candidate : undefined
+}
 
 function recorded(value: string | undefined, unknown: string): string {
   return value === undefined || value === '' ? unknown : value
@@ -69,6 +100,9 @@ export function AboutDialog({ t, close, open = true, openUpdates }: {
   const kunaVersion = process.env.DSH_CLIENT_KUNA_VERSION
   const defenseCount = process.env.DSH_CLIENT_DEFENSE_COUNT
   const defenseCommit = process.env.DSH_CLIENT_DEFENSE_COMMIT
+  const androidBridge = readAndroidPanelsBridge()
+  const isAndroidShell = androidBridge !== undefined
+  const mobileFullscreen = useFullPageModal()
   const [notice, setNotice] = useState<ReleaseNotice>({ phase: 'checking' })
   const [check, setCheck] = useState(0)
   const [now, setNow] = useState(Date.now)
@@ -97,10 +131,19 @@ export function AboutDialog({ t, close, open = true, openUpdates }: {
     const timer = setTimeout(() => { setNow(Date.now()) }, Math.max(0, Math.min(notice.retryAt - Date.now(), 2 ** 31 - 1)))
     return () => { clearTimeout(timer) }
   }, [open, notice.retryAt, now])
-  return <Modal open={open} onClose={close} headless title={t('about')} enter="fade" className={css.dialog ?? ''}>
-    <button type="button" className={css.close} aria-label={t('close')} onClick={close}>
-      <IconCloseOutlineRegular size={16} />
-    </button>
+  return <Modal open={open} onClose={close} headless mobileFullscreen title={t('about')} enter="fade" className={css.dialog ?? ''}>
+    {mobileFullscreen ? (
+      <header className={css.mobileBar}>
+        <button type="button" className={css.mobileBack} aria-label={t('close')} onClick={close}>
+          <IconChevronLeftOutlineRegular size={18} />
+        </button>
+        <span className={css.mobileBarTitle}>{t('about')}</span>
+      </header>
+    ) : (
+      <button type="button" className={css.close} aria-label={t('close')} onClick={close}>
+        <IconCloseOutlineRegular size={16} />
+      </button>
+    )}
     <div className={css.content}>
       <section className={css.identity} aria-label={t('aboutIdentity')}>
         <div className={css.brandRow}><div className={css.logo}><FishLogo size={56} /></div>
@@ -138,11 +181,39 @@ export function AboutDialog({ t, close, open = true, openUpdates }: {
             ? <a href={`${UPSTREAM_REPOSITORY}/commit/${upstreamCommit}`} target="_blank" rel="noreferrer">{foundation}</a>
             : foundation}</p>
           <div className={css.licenses}>
-            <a href={`${FORK_REPOSITORY}/blob/${sourceRevision}/LICENSE`} target="_blank" rel="noreferrer">{t('licenseName')}</a>
+            <a href={`${FORK_REPOSITORY}/blob/${sourceRevision}/LICENSE`} target="_blank" rel="noreferrer">{isAndroidShell ? t('aboutAndroidLicense') : t('licenseName')}</a>
             <a href={`${FORK_REPOSITORY}/blob/${sourceRevision}/THIRD_PARTY_NOTICES.md`} target="_blank" rel="noreferrer">{t('aboutThirdParty')}</a>
+            {isAndroidShell && (
+              <a href={`${FORK_REPOSITORY}/blob/${sourceRevision}/apps/android/NOTICES.md`} target="_blank" rel="noreferrer">{t('aboutAndroidNotices')}</a>
+            )}
           </div>
+          {isAndroidShell && (
+            <div className={css.androidActions}>
+              <Button size="sm" variant="outline" onClick={() => {
+                androidBridge.postMessage(JSON.stringify({ action: 'about' }))
+              }}>{t('aboutAndroidOfflineLicenses')}</Button>
+            </div>
+          )}
         </section>
         <div className={css.matrix}>
+          {isAndroidShell && <section className={css.cell} data-android-oss="">
+            <h3>{t('aboutAndroidLinux')}</h3>
+            <div className={css.ossLinks}>
+              {ANDROID_LINUX_PROJECTS.map(({ name, href }) => (
+                <a key={name} href={href} target="_blank" rel="noreferrer">{name}</a>
+              ))}
+            </div>
+            <p className={css.dependencyNote}>{t('aboutAndroidLinuxNote')}</p>
+          </section>}
+          {isAndroidShell && <section className={css.cell} data-android-oss="">
+            <h3>{t('aboutAndroidNative')}</h3>
+            <div className={css.ossLinks}>
+              {ANDROID_NATIVE_PROJECTS.map(({ name, href }) => (
+                <a key={name} href={href} target="_blank" rel="noreferrer">{name}</a>
+              ))}
+            </div>
+            <p className={css.dependencyNote}>{t('aboutAndroidNativeNote')}</p>
+          </section>}
           {hasPurgeMetadata && <section className={css.cell}>
             <h3>{t('aboutPurge')}</h3>
             <dl className={css.metadata}>

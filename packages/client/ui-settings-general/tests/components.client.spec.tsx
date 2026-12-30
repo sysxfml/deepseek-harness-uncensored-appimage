@@ -14,7 +14,7 @@ import { DesktopChannelRow, DesktopChannelToast } from '../src/client/DesktopCha
 import { DesktopChannelSource } from '../src/client/desktop-channel-source.ts'
 import type { DesktopChannelChangeResult, DesktopChannelState } from '../src/types.ts'
 import { DeveloperToolsRow } from '../src/client/DeveloperToolsRow.tsx'
-import { AndroidPanelRow, AndroidStorageRow, type PanelChoice } from '../src/client/AndroidPanelRow.tsx'
+import { AndroidActionRow, AndroidSwitchRow, type AndroidSettingsState } from '../src/client/AndroidPanelRow.tsx'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { SettingsDescribeMirror } from '@deepseek-ai/dsh-client-ui-settings/src/client/settings-mirror.ts'
 import { SettingsDocumentStore } from '../src/client/settings-document-store.ts'
@@ -38,7 +38,11 @@ afterEach(() => { cleanup(); vi.unstubAllEnvs() })
 
 // The seat's key domain is settings ∪ common; the stub answers from the
 // package dictionary and falls back to the key like the real chain.
-const t: TriggerContentProps['t'] = key => (en as Record<string, string>)[key] ?? key
+const t: TriggerContentProps['t'] = (key, params) => {
+  const raw = (en as Record<string, string>)[key] ?? key
+  if (params === undefined) return raw
+  return raw.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match))
+}
 
 // Global standard kit stubs: none of these components consume the hooks.
 const unusedHook = (() => { throw new Error('unused by settings-general components') }) as never
@@ -92,29 +96,58 @@ describe('Desktop collapsed update badge', () => {
   })
 })
 
-it('shows the two Android switches after the device reports its panel selection', () => {
-  const state = createSnapshotStore<PanelChoice | null>(null)
-  const setPanel = vi.fn()
-  const props = { ...kit, t, usePanelPreferences: bindSnapshotSelector(state), setPanel }
+it('shows Android switches and native actions once the device reports shell preferences', () => {
+  const state = createSnapshotStore<AndroidSettingsState | null>(null)
+  const setFullSwipe = vi.fn()
+  const setWakeLock = vi.fn()
   const openStorage = vi.fn()
+  const useAndroidSettings = bindSnapshotSelector(state)
   render(<>
-    <AndroidPanelRow {...props} panel="terminal" />
-    <AndroidPanelRow {...props} panel="files" />
-    <AndroidStorageRow {...kit} t={t} openStorage={openStorage} />
+    <AndroidSwitchRow
+      {...kit}
+      t={t}
+      setting="fullSwipe"
+      titleKey="android.fullSwipe"
+      descriptionKey="android.fullSwipeDescription"
+      useAndroidSettings={useAndroidSettings}
+      setEnabled={setFullSwipe}
+    />
+    <AndroidSwitchRow
+      {...kit}
+      t={t}
+      setting="wakeLock"
+      titleKey="android.wakeLock"
+      descriptionKey="android.wakeLockDescription"
+      useAndroidSettings={useAndroidSettings}
+      setEnabled={setWakeLock}
+    />
+    <AndroidActionRow
+      {...kit}
+      t={t}
+      titleKey="android.storage"
+      descriptionKey="android.storageDescription"
+      actionLabelKey="android.manage"
+      run={openStorage}
+    />
   </>)
   fireEvent.click(screen.getByRole('button', { name: 'Manage' }))
   expect(openStorage).toHaveBeenCalledOnce()
-  const terminal = screen.getByRole('switch', { name: 'Show terminal' })
-  const files = screen.getByRole('switch', { name: 'Show files' })
-  expect(terminal.hasAttribute('disabled')).toBe(true)
-  act(() => { state.set({ terminal: false, files: true }) })
-  expect(terminal.getAttribute('aria-checked')).toBe('false')
-  expect(files.getAttribute('aria-checked')).toBe('true')
-  fireEvent.click(terminal)
-  expect(setPanel).toHaveBeenCalledWith(true)
-  expect(terminal.getAttribute('aria-checked')).toBe('false')
-  act(() => { state.set({ terminal: true, files: true }) })
-  expect(terminal.getAttribute('aria-checked')).toBe('true')
+  const swipe = screen.getByRole('switch', { name: en['android.fullSwipe'] })
+  const wake = screen.getByRole('switch', { name: en['android.wakeLock'] })
+  expect(swipe.hasAttribute('disabled')).toBe(true)
+  expect(wake.hasAttribute('disabled')).toBe(true)
+  act(() => { state.set({ fullSwipe: true, wakeLock: false, wakeLockAvailable: false }) })
+  expect(swipe.hasAttribute('disabled')).toBe(false)
+  expect(swipe.getAttribute('aria-checked')).toBe('true')
+  expect(wake.hasAttribute('disabled')).toBe(true)
+  fireEvent.click(swipe)
+  expect(setFullSwipe).toHaveBeenCalledWith(false)
+  act(() => { state.set({ fullSwipe: false, wakeLock: true, wakeLockAvailable: true }) })
+  expect(swipe.getAttribute('aria-checked')).toBe('false')
+  expect(wake.hasAttribute('disabled')).toBe(false)
+  expect(wake.getAttribute('aria-checked')).toBe('true')
+  fireEvent.click(wake)
+  expect(setWakeLock).toHaveBeenCalledWith(false)
 })
 
 it('toggles developer tools using the accepted setting and disables duplicate writes', async () => {
@@ -250,6 +283,125 @@ describe('SettingsDocumentAction', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open configuration file' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Could not open configuration file')
     expect(screen.getByRole('button', { name: 'Open configuration file' })).toBeTruthy()
+  })
+
+  it('opens the built-in YAML editor when the Host has no native desktop editor, surfaces save errors, and saves valid edits', async () => {
+    const openDocument = vi.fn()
+    const readDocument = vi.fn(() => Promise.resolve({
+      ok: true as const, value: { fileName: 'cordis.patch.yml', content: '[]\n' },
+    }))
+    const writeDocument = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false as const,
+        error: new RemoteError('settings/rejected', 'Profile patch must be a YAML sequence', { ns: 'document' }),
+      })
+      .mockResolvedValueOnce({ ok: true as const, value: { saved: true as const } })
+    const describe = vi.fn(() => Promise.resolve({
+      ok: true as const,
+      value: { writable: true, hasDocument: true, canOpenDocumentNatively: false, namespaces: [] },
+    }))
+    const controller = derivedDocumentStore({
+      settings: {
+        describe,
+        openSettingsDocument: openDocument,
+        readSettingsDocument: readDocument,
+        writeSettingsDocument: writeDocument,
+      },
+    })
+    render(<><SettingsDocumentAction
+      {...kit}
+      t={t}
+      controller={controller}
+      useSnapshot={bindSnapshotSelector(controller.store)}
+    /><SettingsDocumentToast {...kit} t={t} controller={controller} useSnapshot={bindSnapshotSelector(controller.store)} /></>)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open configuration file' }))
+    expect(openDocument).not.toHaveBeenCalled()
+    expect(await screen.findByText('cordis.patch.yml')).toBeTruthy()
+    const textarea = await screen.findByRole('textbox', { name: 'Configuration file content (YAML)' }) as HTMLTextAreaElement
+    expect(textarea.value).toBe('[]\n')
+
+    fireEvent.change(textarea, { target: { value: 'invalid: true\n' } })
+    expect(screen.getByText('Unsaved')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Save and apply' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Profile patch must be a YAML sequence')
+    expect(textarea.value).toBe('invalid: true\n')
+
+    fireEvent.change(textarea, { target: { value: '- id: first\n' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save and apply' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('textbox', { name: 'Configuration file content (YAML)' })).toBeNull()
+    })
+    expect(writeDocument).toHaveBeenCalledWith('- id: first\n')
+    expect(await screen.findByText('Configuration file saved and applied')).toBeTruthy()
+  })
+
+  it('supports creating checkpoints, listing and restoring checkpoints, and recovering a corrupted document', async () => {
+    const checkpoint = { id: 'cp-good', createdAt: Date.UTC(2026, 11, 29, 9, 0, 0), reason: 'manual' as const, bytes: 12 }
+    const readDocument = vi.fn(() => Promise.resolve({
+      ok: true as const,
+      value: {
+        fileName: 'cordis.patch.yml',
+        content: '- id: [broken\n',
+        corrupted: true,
+        diagnostic: 'Unexpected end of YAML flow sequence',
+        checkpoints: [checkpoint],
+      },
+    }))
+    const createCheckpoint = vi.fn(() => Promise.resolve({
+      ok: true as const,
+      value: {
+        checkpoint: { id: 'cp-2', createdAt: Date.UTC(2026, 11, 29, 9, 5, 0), reason: 'corrupted-backup' as const, bytes: 14 },
+        checkpoints: [
+          { id: 'cp-2', createdAt: Date.UTC(2026, 11, 29, 9, 5, 0), reason: 'corrupted-backup' as const, bytes: 14 },
+          checkpoint,
+        ],
+      },
+    }))
+    const restoreCheckpoint = vi.fn(() => Promise.resolve({
+      ok: true as const,
+      value: {
+        fileName: 'cordis.patch.yml',
+        content: '- id: first\n',
+        corrupted: false,
+        checkpoints: [checkpoint],
+      },
+    }))
+    const describe = vi.fn(() => Promise.resolve({
+      ok: true as const,
+      value: { writable: true, hasDocument: true, canOpenDocumentNatively: false, namespaces: [] },
+    }))
+    const controller = derivedDocumentStore({
+      settings: {
+        describe,
+        openSettingsDocument: vi.fn(),
+        readSettingsDocument: readDocument,
+        writeSettingsDocument: vi.fn(),
+        createSettingsCheckpoint: createCheckpoint,
+        restoreSettingsCheckpoint: restoreCheckpoint,
+      },
+    })
+    render(<><SettingsDocumentAction
+      {...kit}
+      t={t}
+      controller={controller}
+      useSnapshot={bindSnapshotSelector(controller.store)}
+    /><SettingsDocumentToast {...kit} t={t} controller={controller} useSnapshot={bindSnapshotSelector(controller.store)} /></>)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open configuration file' }))
+    expect(await screen.findByText('Configuration file is corrupted')).toBeTruthy()
+    expect(screen.getByText('Unexpected end of YAML flow sequence')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create checkpoint' }))
+    expect(createCheckpoint).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Configuration checkpoint saved')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore latest valid checkpoint' }))
+    expect(restoreCheckpoint).toHaveBeenCalledWith('cp-good')
+    await waitFor(() => {
+      expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Configuration file content (YAML)' }).value).toBe('- id: first\n')
+    })
+    expect(screen.queryByText('Configuration file is corrupted')).toBeNull()
   })
 })
 
