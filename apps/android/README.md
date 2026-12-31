@@ -27,7 +27,7 @@ The development tools ship inside the APK and install offline on first launch. Y
 
 > [!NOTE]
 >
-> APKs are published on [GitHub Releases](https://github.com/Water-Run/deepseek-harness-uncensored/releases/latest), or you can [build it yourself](#build-and-verify). It needs Android 9 or later on `arm64-v8a`, installation under the primary user, and 3 GB of free space.
+> APKs are published on [GitHub Releases](https://github.com/Water-Run/deepseek-harness-uncensored/releases/latest), or you can [build it yourself](#build-and-verify). It needs Android 9 or later on `arm64-v8a`, installation under the primary user, and at least 5 GB of free space before installing: the package and the first-run unpacking come on top of the 3 GB that setup checks for.
 
 <a id="three-shared-panels"></a>
 ## Three panels
@@ -156,7 +156,7 @@ pnpm run build:check
 The candidate APK is written to `apps/android/app/build/outputs/apk/candidate/app-candidate.apk` and signed with this computer's Android debug key. Published APKs are for sideloading and use a self-signed certificate issued to `WaterRun`. No store or third-party certificate is needed:
 
 ```sh
-export DSHU_ANDROID_KEYSTORE="$HOME/.dshu-signing/android.p12"
+export DSHU_ANDROID_KEYSTORE="$HOME/.dshu-signing/dshu-android-release.p12"
 export DSHU_ANDROID_KEY_ALIAS=dshu
 export DSHU_ANDROID_KEYSTORE_PASSWORD='<your password>'
 export DSHU_ANDROID_KEY_PASSWORD="$DSHU_ANDROID_KEYSTORE_PASSWORD"
@@ -169,7 +169,13 @@ keytool -genkeypair -storetype PKCS12 -keystore "$DSHU_ANDROID_KEYSTORE" -storep
 python apps/android/runtime/prepare.py --release
 ```
 
-Sign every later version with the same `android.p12`. An APK built with a different signing key cannot be installed over an existing build, so back up that file and its password outside the repository and never commit them.
+Sign every later version with the same `dshu-android-release.p12`. An APK built with a different signing key cannot be installed over an existing build, so back up that file and its password separately outside the repository and never commit them. Since `2026.12.31.0`, the SHA-256 fingerprint of the official signing certificate is:
+
+```text
+31245e837aaab45a9e7bbf09445747c7fc3d4ba9679490e0e022571f600b0314
+```
+
+Check it with `apksigner verify --print-certs app-release.apk` before publishing, and do not publish an APK whose fingerprint differs. Version numbers only ever increase.
 
 <details>
 <summary>Running the device tests on an emulator</summary>
@@ -211,4 +217,6 @@ pnpm run test:android:device -- --serial emulator-5596
 - **Some desktop features are missing**: Computer Use, Landlock, Frida and the Kuna decompiler do not support Android.
 - **The system WebView must be recent enough**: if it is too old, Develop cannot open and the app asks you to update it. Files and Terminal still work.
 
-The Android package is released under GPL-3.0-only. Its components and licenses are listed in the [third-party notices](NOTICES.md).
+The file browser adapts its directory trail, sorting and multi-selection from [Material Files](https://github.com/zhanghai/MaterialFiles). Code editing uses [Sora Editor](https://github.com/Rosemoe/sora-editor). The terminal view and PRoot come from [Termux](https://github.com/termux), and the bundled system is [Fedora Linux 45](https://fedoraproject.org/misc/).
+
+The Android package is released under GPL-3.0-only. All components and licenses are listed in the [third-party notices](NOTICES.md).
