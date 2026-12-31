@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var directories: DirectoryActions
     private lateinit var terminal: TerminalPanel
     private lateinit var files: FilesPanel
+    private lateinit var updates: UpdateController
     private var service: RuntimeService? = null
     private var observation: Job? = null
     private var bound = false
@@ -110,6 +111,9 @@ class MainActivity : ComponentActivity() {
                     if (!installed) showWaiting(state)
                     if (previous is HostState.Ready && state.needsRecovery && deck.active != 0) {
                         notice(getString(R.string.service_crashed_notice))
+                    }
+                    if (state is HostState.Ready) {
+                        updates.maybeCheckOnStartup()
                     }
                     renderHeader()
                 }
@@ -172,6 +176,14 @@ class MainActivity : ComponentActivity() {
             { if (!launchPicker(importer, arrayOf("*/*"))) files.importDocuments(emptyList()) },
             { name -> if (!launchPicker(exporter, name)) files.export(null) },
             ::storage)
+        updates = UpdateController(
+            activity = this,
+            palette = { palette },
+            service = { service },
+            openBrowser = ::openBrowser,
+            openBackup = { homeDialogs.show() },
+        )
+        updates.cleanupOnStart()
         development.onWorkspacesChanged = files::workspaceLabelsChanged
         development.onWelcomeFullscreen = { syncWelcomeFullscreen() }
         development.onLoadingFullscreen = { syncLoadingFullscreen() }
@@ -189,6 +201,9 @@ class MainActivity : ComponentActivity() {
                 1 -> !terminal.blocksSwipe
                 else -> !files.blocksSwipe
             } }
+            onTouchDown = { page -> if (page == 0) development.beginTouchCheck() }
+            onTouchEnd = { development.endTouchCheck() }
+            waitForSwipeDecision = { page -> page == 0 && development.awaitingGestureDecision }
             onOffset = { tabs.position = it }
             onLayoutChanged = ::updatePanels
         }
@@ -509,9 +524,11 @@ class MainActivity : ComponentActivity() {
                     minimumWidth = buttonWidth
                 }
             }
-            deck.active == 1 && ready && !terminal.isSidebarPinned -> {
-                val active = terminal.isDrawerOpen
-                icon(R.drawable.ic_menu, R.string.windows, palette) { terminal.toggleWindows() }.apply {
+            deck.active == 1 && ready -> {
+                val iconRes = if (terminal.isSidebarPinned) R.drawable.ic_sidebar else R.drawable.ic_menu
+                val descRes = if (terminal.isSidebarPinned) R.string.sidebar_toggle else R.string.windows
+                val active = terminal.isWindowsOpen
+                icon(iconRes, descRes, palette) { terminal.toggleWindows() }.apply {
                     imageTintList = android.content.res.ColorStateList.valueOf(if (active) palette.accent else palette.minor)
                     if (active) round(palette.selected, 10, ripple = true)
                     minimumHeight = dp(spec.tabHeightDp)
@@ -591,6 +608,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleShellAction(action: String) {
         when (action) {
+            "update" -> updates.openInteractiveCheck()
             "storage" -> storage()
             "fullSwipe:on", "fullSwipe:off" -> {
                 deck.allowFullSwipe = action.endsWith(":on")
@@ -696,7 +714,7 @@ class MainActivity : ComponentActivity() {
         )
         palette.dialog(this)
             .setTitle(R.string.shortcuts)
-            .setView(android.widget.ScrollView(this).apply { addView(body) })
+            .setView(scrolling(body))
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }
@@ -891,7 +909,7 @@ class MainActivity : ComponentActivity() {
                 showNotice("Node.js") { assets.open("node-packages.txt").bufferedReader().use { it.readText() } }
             })
         }
-        palette.dialog(this).setTitle(R.string.product).setView(android.widget.ScrollView(this).apply { addView(actions) })
+        palette.dialog(this).setTitle(R.string.product).setView(scrolling(actions))
             .setPositiveButton(android.R.string.ok, null).show()
     }
 
@@ -982,6 +1000,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         browser.resume()
         development.resume()
+        updates.onResume()
         service?.ensureNotification()
         service?.verifyAlive()
     }
@@ -994,6 +1013,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        updates.dispose()
         homeDialogs.dispose()
         observation?.cancel()
         terminal.bind(null)

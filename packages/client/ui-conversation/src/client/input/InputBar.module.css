@@ -11,7 +11,7 @@
 }
 
 .shortcuts {
-  display: flex;
+  display: var(--dsh-composer-shortcuts-display, flex);
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
@@ -269,6 +269,13 @@
   color: var(--dsw-alias-label-caption);
 }
 
+/* An empty Lexical paragraph holds a lone <br> filler; suppress it while the
+   inline prediction pseudo-element supplies the line box so the suggestion
+   starts beside the caret on line 1 instead of wrapping to the next line. */
+.input:focus[data-prediction-eligible][data-composer-prediction]:not([data-composer-composing]) p:last-child > br:only-child {
+  display: none;
+}
+
 .input:focus[data-prediction-eligible][data-composer-prediction] + .placeholder {
   visibility: hidden;
 }
@@ -324,6 +331,14 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+
+/* A phone held sideways leaves under 300px for the page, and the rows below the
+   card would cover the whole transcript. The `+` menu holds the same shortcuts;
+   the Costs view holds the same readings. */
+@media (pointer: coarse) and (max-height: 480px) and (min-width: 601px) {
+  .shortcuts,
+  .root:not(.hero) > .dock { display: none; }
 }
 
 @media (pointer: coarse) and (max-height: 220px) {

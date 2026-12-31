@@ -33,9 +33,9 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 
 **DeepSeek Harness Uncensored（DSHU）** 是基于 DeepSeek Harness 的桌面智能体工作台。破甲提示词已经内置，装好就是**开箱即用的破甲体验**，不用再自己找提示词、改配置。软件开发、网络安全、逆向工程和创作写作各有一套专属模式，选好模式就能直接上手。
 
-另外还有几项日常用得上的增强：任务运行中也能提问的**旁问**和**随问**、双栏品牌**桌面独立更新中心**、**模型来源与安全围栏提示**、余额曲线、可选额度限制、**费用面板**、跨对话记忆，以及帮你补全后半句的输入预测。
+另外还有几项日常用得上的增强：任务运行中也能提问的**旁问**和**随问**、双栏品牌**桌面独立更新中心**、**模型来源与安全围栏提示**、**余额曲线**、**可选额度限制**、**费用面板**、**跨对话记忆**，以及帮你补全后半句的**输入预测**。
 
-手机和平板也能用。Android 版把整套 DSHU 和一个 Fedora 45 开发环境装进一个应用，智能体直接在设备上读写文件、执行命令，不用 Root，接上键盘还能在终端里打中文。目前还在测试，见 [DSHU for Android](apps/android/README.zh.md)。
+**手机和平板也能用。** Android 版把整套 DSHU 和一个 Fedora 45 开发环境装进一个应用，智能体直接在设备上读写文件、执行命令，不用 Root，接上键盘还能在终端里打中文，**见 [DSHU for Android](apps/android/README.zh.md)**。
 
 ## 四种模式
 
@@ -301,7 +301,7 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 
 ### 费用面板
 
-余额只告诉你还剩多少，费用面板告诉你花在了哪儿。在会话顶部切到“费用”页签，看的是当前对话，连同它的旁问和随问；想看本机全部对话，从账号菜单打开“费用”。
+余额只告诉你还剩多少，费用面板告诉你花在了哪儿。在会话顶部切到“费用”页签，看的是当前对话，连同它的旁问和随问。
 
 左边是图表，右边是逐条流水。每次模型请求都记一笔，回答、重试、标题生成和输入预测分开列，新的一笔会实时出现在最下面。
 
@@ -382,7 +382,7 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 | --- | --- |
 | DSHU 正式版 | `2026.12.25.0` |
 | DeepSeek Harness | [`0.4.0-rc.2`，按项适配](kernel/0.4.0-rc.2/review.md) |
-| 提示词基线 | dsh-purge Community `v1.9.9` |
+| 提示词基线 | dsh-purge Community `v1.9.11` |
 | REA / Kuna | REA `7.2.0` · Kuna `1.1000` |
 | 内置参考文本 | PayloadsAllTheThings `144` 篇 · Seep `345` 篇 |
 
@@ -402,7 +402,7 @@ DSHU 支持赞助。你可以通过 [爱发电（ifdian.net/a/WaterRun）](https
 
 - **DeepSeek**：提供原始的 DeepSeek Harness 和鲸鱼轮廓，DSHU 图标在此基础上改为黑底。上游代码保留 [MIT 许可](LICENSES/deepseek-harness-MIT.txt)。
 - **小杨（YuJunZhiXue）**：[dsh-purge](https://github.com/YuJunZhiXue/dsh-purge) 的原作者，提供破甲提示词的初代实现。DSHU 沿用其 MIT 历史版本并保留[原许可](LICENSES/dsh-purge-MIT.txt)。
-- **kingcharleslzy-ai 与 dsh-purge 社区贡献者**：[dsh-purge Community](https://github.com/kingcharleslzy-ai/dsh-purge) 维护社区版。DSHU 使用 [v1.9.9](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.9.9) 的默认提示词与核心片段，保留 MIT 许可。
+- **kingcharleslzy-ai 与 dsh-purge 社区贡献者**：[dsh-purge Community](https://github.com/kingcharleslzy-ai/dsh-purge) 维护社区版。DSHU 使用 [v1.9.11](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.9.11) 的默认提示词与核心片段，保留 MIT 许可。
 - **JeffKeeping**：[dsh-purge-plus](https://github.com/JeffKeeping/dsh-purge-plus) 提供历史提示词的补充参考。
 - **morluto**：维护 [REA](https://github.com/morluto/rea)。DSHU 内置版本保留其 MIT 许可和第三方声明。
 - **Noelo-Lab**：维护 [Kuna](https://github.com/Noelo-Lab/kuna) 反编译器。桌面版随包提供 `1.1000`，保留 Apache-2.0 许可与 `NOTICE`。

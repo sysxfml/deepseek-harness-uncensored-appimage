@@ -12,6 +12,7 @@ import bootstrap
 import fedora
 import host
 import native
+import proot
 from sources import ABIS, ANDROID, GENERATED, ROOT, common_sources, digest
 
 
@@ -19,24 +20,29 @@ def verify_archive(path, abi):
     with zipfile.ZipFile(path) as payload:
         size = 0
         names = set()
+        executables = set()
         links = False
-        local_links = False
+        adapted = set()
         for entry in payload.infolist():
             kind, name = entry.filename.split("/", 1)
             if kind not in ("x", "f", "l") or name in names or (links and kind != "l"):
                 raise ValueError(entry.filename)
             names.add(name)
+            if kind == "x":
+                executables.add(name)
             links = kind == "l"
             size += entry.file_size
             data = payload.read(entry)
             native.check_elf(abi, name, data, guest=path.stem == "host")
             if path.stem == "usr" and b"/data/data/com.termux/" in data:
                 raise ValueError("Unrelocated prefix: " + name)
-            if name.endswith(bootstrap.SESSION_PREPARE):
-                local_links = b'DSHU_LOCAL_LINKS' in data
+            changes = bootstrap.additions(name).items()
+            if (name == "bin/proot" and proot.MARKER in data) or (
+                    changes and all(line + addition in data for line, addition in changes)):
+                adapted.add(name)
         if path.stem == "usr":
-            if not local_links:
-                raise ValueError("Rebuild the Android bootstrap for portable home storage")
+            if len(adapted) != 1 + len(bootstrap.ADDITIONS):
+                raise ValueError("Rebuild the Android bootstrap with DSHU's PRoot and PRoot Distro changes")
             if any(name.startswith("var/lib/proot-distro/") for name in names):
                 raise ValueError("The APK must not install a distribution")
             for license_name in ("GPL-3.0", "LGPL-2.1", "Apache-2.0"):
@@ -49,6 +55,9 @@ def verify_archive(path, abi):
                           "bin/dsh", "bin/dsh-uncensored", "bin/pnpm"):
                 if entry not in names:
                     raise ValueError(f"Incomplete Host: {entry}")
+            rg_suffix = f"/node_modules/@vscode/ripgrep-linux-{ABIS[abi][1]}/bin/rg"
+            if not any(name.endswith(rg_suffix) for name in executables):
+                raise ValueError(f"Incomplete Host: executable {rg_suffix}")
         if path.with_suffix(".sha256").read_text().split() != [digest(path), str(size)]:
             raise ValueError("Payload metadata mismatch: " + path.name)
         return len(names)
@@ -110,6 +119,7 @@ def main():
     parser.add_argument("--abi", choices=ABIS, default="arm64-v8a")
     parser.add_argument("--host-only", action="store_true", help="Reuse a verified prefix after TypeScript-only changes")
     parser.add_argument("--build", action="store_true", help="Assemble and verify a locally signed candidate APK")
+    parser.add_argument("--release", action="store_true", help="Assemble and verify a release-signed APK (requires DSHU_ANDROID_KEYSTORE env vars)")
     parser.add_argument("--verify-apk", type=Path, help="Inspect an assembled APK without rebuilding")
     options = parser.parse_args()
     abi = options.abi
@@ -137,7 +147,16 @@ def main():
         (assets / "node-packages.txt").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     (assets / "payload.version").write_text(json.loads((ROOT / "product.json").read_bytes())["version"] + "\n",
                                            encoding="utf-8", newline="\n")
-    if options.build:
+    if options.release:
+        required_env = ("DSHU_ANDROID_KEYSTORE", "DSHU_ANDROID_KEYSTORE_PASSWORD",
+                        "DSHU_ANDROID_KEY_ALIAS", "DSHU_ANDROID_KEY_PASSWORD")
+        missing_env = [key for key in required_env if not os.environ.get(key)]
+        if missing_env:
+            raise ValueError("Missing release signing environment variables: " + ", ".join(missing_env))
+        wrapper = ANDROID / ("gradlew.bat" if os.name == "nt" else "gradlew")
+        subprocess.run([str(wrapper), "app:assembleRelease", f"-Pabi={abi}"], cwd=ANDROID, check=True)
+        verify_apk(ANDROID / "app/build/outputs/apk/release/app-release.apk", abi)
+    elif options.build:
         wrapper = ANDROID / ("gradlew.bat" if os.name == "nt" else "gradlew")
         subprocess.run([str(wrapper), "app:assembleCandidate", f"-Pabi={abi}"], cwd=ANDROID, check=True)
         verify_apk(ANDROID / "app/build/outputs/apk/candidate/app-candidate.apk", abi)

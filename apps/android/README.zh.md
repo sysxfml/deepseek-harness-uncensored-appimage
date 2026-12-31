@@ -1,7 +1,3 @@
----
-description: "在 Android 手机和平板上本机运行 DSHU：文件、开发和终端三个面板，内置 Fedora 45 开发环境，支持键盘输入中文、加密备份和自行构建。"
----
-
 <div align="center">
 
 <img src="../desktop/resources/icon.svg" width="88" alt="DSHU 黑底白鲸标志">
@@ -31,7 +27,7 @@ description: "在 Android 手机和平板上本机运行 DSHU：文件、开发�
 
 > [!NOTE]
 >
-> Android 版还在测试，正式版的下载列表里没有 APK，目前需要[自行构建](#build-and-verify)。设备要求 Android 9 以上、`arm64-v8a`，请装在主用户下，并留出 3 GB 空间。
+> 安装包随 [GitHub Releases](https://github.com/Water-Run/deepseek-harness-uncensored/releases/latest) 发布，也可以[自行构建](#build-and-verify)。设备要求 Android 9 以上、`arm64-v8a`，请装在主用户下，并留出 3 GB 空间。
 
 <a id="three-shared-panels"></a>
 ## 三个面板
@@ -64,7 +60,7 @@ DSHU 服务、智能体执行的命令和你打开的终端，都在同一套 Fe
 | 语言与编译 | Node.js 24、Python 3.15（`pip`、`uv`、`ruff`）、GCC / G++、Rust、Go、Zig、Nim、Ruby、Lua / LuaJIT |
 | 构建与调试 | CMake、Ninja、Make、`just`、`ccache`、GDB |
 | 数据库 | SQLite、Valkey（兼容 Redis）、PostgreSQL 和 MariaDB / MySQL 客户端 |
-| 编辑与命令行 | Neovim、`tmux`、`git`、`lazygit`、`ripgrep`、`fd`、`fzf`、`bat`、`eza`、`jq`、`yq`、`btop`、`fastfetch`、`ssh` |
+| 编辑与命令行 | Neovim、`micro`、`tmux`、`git`、`lazygit`、`ripgrep`、`fd`、`fzf`、`bat`、`eza`、`jq`、`yq`、`btop`、`fastfetch`、`ssh` |
 
 Fedora 靠 [PRoot](https://github.com/termux/proot-distro) 在普通应用权限下运行。PRoot 和终端控件来自 Termux 项目，都装在 DSHU 自己的目录里，手机上已有的 Termux 不受影响。
 
@@ -136,7 +132,7 @@ Fedora 靠 [PRoot](https://github.com/termux/proot-distro) 在普通应用权限
 
 导出后，应用会重新读一遍文件，核对内容是否完整。如果提示无法确认，先别删本机数据，换个位置再导出一次。恢复备份或导入镜像时，原来的主目录或系统会留作本机备份，随时可以换回。备份和镜像都可能带有私钥等敏感内容，也只应导入自己信任的文件。
 
-更新时直接覆盖安装，新旧安装包的签名要一致。内置系统有变化时，应用会先准备好新系统，检查通过再切换，旧系统保留。更新失败时，进入存储管理选择“沿用已安装的 Fedora”，可以继续用原来的系统。
+在 *设置 → 通用 → 应用更新* 或 *关于 → 检查更新* 里可以检查新版安装包。下载支持断点续传并核对校验值，安装前会确认签名是否一致；签名不一致时，先导出个人备份再换装。内置系统有变化时，应用会先准备好新系统，检查通过再切换，旧系统保留。更新失败时，进入存储管理选择“沿用已安装的 Fedora”，可以继续用原来的系统。
 
 <details>
 <summary>从早期测试包换到新设备</summary>
@@ -157,7 +153,23 @@ pnpm run build:android
 pnpm run build:check
 ```
 
-APK 生成在 `apps/android/app/build/outputs/apk/candidate/app-candidate.apk`，使用本机的 Android 调试密钥签名。换一台电脑构建，签名就会不同，不能直接覆盖安装。
+候选 APK 生成在 `apps/android/app/build/outputs/apk/candidate/app-candidate.apk`，使用本机的 Android 调试密钥签名。公开发布的 APK 供旁载安装，使用署名 `WaterRun` 的自签名证书，不需要应用商店或第三方颁发的证书。密钥只在第一次发布前生成一次，构建命令每次发布都要执行：
+
+```sh
+export DSHU_ANDROID_KEYSTORE="$HOME/.dshu-signing/android.p12"
+export DSHU_ANDROID_KEY_ALIAS=dshu
+export DSHU_ANDROID_KEYSTORE_PASSWORD='<your password>'
+export DSHU_ANDROID_KEY_PASSWORD="$DSHU_ANDROID_KEYSTORE_PASSWORD"
+
+# Once, before the first release
+mkdir -p -m 700 "$HOME/.dshu-signing"
+keytool -genkeypair -storetype PKCS12 -keystore "$DSHU_ANDROID_KEYSTORE" -storepass:env DSHU_ANDROID_KEYSTORE_PASSWORD -alias "$DSHU_ANDROID_KEY_ALIAS" -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=WaterRun"
+
+# For every release; builds app-release.apk
+python apps/android/runtime/prepare.py --release
+```
+
+以后每个版本都用同一个 `android.p12`。签名不同的安装包不能直接覆盖安装，请把该文件和密码备份到仓库之外，不要提交。
 
 <details>
 <summary>在模拟器上运行设备测试</summary>
@@ -184,7 +196,9 @@ pnpm run test:android:device -- --serial emulator-5596
 <details>
 <summary>构建脚本做了什么</summary>
 
-[prepare.py](runtime/prepare.py) 按固定清单下载并校验 [PRoot 等启动组件](runtime/termux.lock)、[Fedora 基础镜像](runtime/fedora.py)和 [RPM 软件包](runtime/fedora.lock)，再交叉编译伪终端和文件锁，检查 16 KiB 页对齐与 `GNU_RELRO`。设置 `DSHU_ANDROID_CACHE` 可以复用下载好的文件。同一 ABI 已经准备过、只改了 Web 或 Host 时，可以加 `--host-only`。
+[prepare.py](runtime/prepare.py) 按固定清单下载并校验[启动组件](runtime/termux.lock)、[Fedora 基础镜像](runtime/fedora.py)和 [RPM 软件包](runtime/fedora.lock)，再从源码编译[带补丁的 PRoot](runtime/proot.py)、伪终端和文件锁，检查 16 KiB 页对齐与 `GNU_RELRO`。设置 `DSHU_ANDROID_CACHE` 可以复用下载好的文件。同一 ABI 已经准备过、只改了 Web 或 Host 时，可以加 `--host-only`。
+
+[locks.py](runtime/locks.py) 列出 Fedora 和 Termux 的可用更新并核对依赖，加 `--write` 改写两份清单。Termux 会删除旧版本，下载报 404 时先运行它。更新步骤见[运行环境维护](../../.agents/requirements/2026-12-31-android-runtime.md#跟进-fedora)。
 
 </details>
 
@@ -192,6 +206,7 @@ pnpm run test:android:device -- --serial emulator-5596
 ## 限制
 
 - **不是虚拟机**：PRoot 与应用共用 Android 内核和权限，没有完整的 `systemd`，也不能加载内核模块或运行 Docker。不要用它隔离不可信的程序。
+- **手机内核有限制**：不能监听 1024 以下的端口。AddressSanitizer 一类的工具在多数手机上不能运行，可以改用 `valgrind`。
 - **大量读写文件时较慢**：安装依赖、遍历大型仓库会比电脑上慢。Linux 4.8 以前的内核还要使用更慢的兼容方式。
 - **部分桌面功能不可用**：桌面操控、Landlock、Frida 和 Kuna 反编译器不支持 Android。
 - **系统 WebView 不能太旧**：版本过低时开发页打不开，应用会提示更新，文件和终端仍可使用。

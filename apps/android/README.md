@@ -1,7 +1,3 @@
----
-description: "Run DSHU on an Android phone or tablet: Files, Develop and Terminal panels, a built-in Fedora 45 toolchain, Chinese input from a keyboard, encrypted backups, and building the APK."
----
-
 <div align="center">
 
 <img src="../desktop/resources/icon.svg" width="88" alt="DSHU white whale on black emblem">
@@ -31,7 +27,7 @@ The development tools ship inside the APK and install offline on first launch. Y
 
 > [!NOTE]
 >
-> The Android version is still in testing. The stable release downloads do not include an APK, so for now you have to [build it yourself](#build-and-verify). It needs Android 9 or later on `arm64-v8a`, installation under the primary user, and 3 GB of free space.
+> APKs are published on [GitHub Releases](https://github.com/Water-Run/deepseek-harness-uncensored/releases/latest), or you can [build it yourself](#build-and-verify). It needs Android 9 or later on `arm64-v8a`, installation under the primary user, and 3 GB of free space.
 
 <a id="three-shared-panels"></a>
 ## Three panels
@@ -64,7 +60,7 @@ The first launch unpacks the system and its tools, which usually takes 2 to 5 mi
 | Languages and compilers | Node.js 24, Python 3.15 (`pip`, `uv`, `ruff`), GCC / G++, Rust, Go, Zig, Nim, Ruby, Lua / LuaJIT |
 | Building and debugging | CMake, Ninja, Make, `just`, `ccache`, GDB |
 | Databases | SQLite, Valkey (Redis-compatible), PostgreSQL and MariaDB / MySQL clients |
-| Editing and command line | Neovim, `tmux`, `git`, `lazygit`, `ripgrep`, `fd`, `fzf`, `bat`, `eza`, `jq`, `yq`, `btop`, `fastfetch`, `ssh` |
+| Editing and command line | Neovim, `micro`, `tmux`, `git`, `lazygit`, `ripgrep`, `fd`, `fzf`, `bat`, `eza`, `jq`, `yq`, `btop`, `fastfetch`, `ssh` |
 
 Fedora runs with ordinary app permissions through [PRoot](https://github.com/termux/proot-distro). PRoot and the terminal view come from the Termux project and live in DSHU's own directory, so an existing Termux installation is not affected.
 
@@ -136,7 +132,7 @@ Projects and conversations live in the home directory, and Fedora is stored sepa
 
 After an export, the app reads the file back to check that it is complete. If it reports that it cannot confirm the file, keep your local data and export again to another location. When you restore a backup or import an image, the previous home directory or system stays on the device as a local backup that you can switch back to. Backups and images may contain private keys and other sensitive data, and you should import only files you trust.
 
-To update, install the new APK over the old one; both must have the same signature. When the built-in system has changed, the app prepares and checks the new one before switching, and keeps the old one. If the update fails, choose “Use installed Fedora” in Storage to carry on with the previous system.
+Check for newer packages under *Settings → General → App updates* or *About → Check for updates*. Downloads resume if interrupted and check file integrity, and the app verifies the signing key before handing off to Android; if keys differ, export a personal backup first. When the built-in system has changed, the app prepares and checks the new one before switching, and keeps the old one. If the update fails, choose “Use installed Fedora” in Storage to carry on with the previous system.
 
 <details>
 <summary>Moving from an early test build to a new device</summary>
@@ -157,7 +153,23 @@ pnpm run build:android
 pnpm run build:check
 ```
 
-The APK is written to `apps/android/app/build/outputs/apk/candidate/app-candidate.apk` and signed with this computer's Android debug key. An APK built on another computer has a different signature and cannot be installed over it.
+The candidate APK is written to `apps/android/app/build/outputs/apk/candidate/app-candidate.apk` and signed with this computer's Android debug key. Published APKs are for sideloading and use a self-signed certificate issued to `WaterRun`. No store or third-party certificate is needed:
+
+```sh
+export DSHU_ANDROID_KEYSTORE="$HOME/.dshu-signing/android.p12"
+export DSHU_ANDROID_KEY_ALIAS=dshu
+export DSHU_ANDROID_KEYSTORE_PASSWORD='<your password>'
+export DSHU_ANDROID_KEY_PASSWORD="$DSHU_ANDROID_KEYSTORE_PASSWORD"
+
+# Once, before the first release
+mkdir -p -m 700 "$HOME/.dshu-signing"
+keytool -genkeypair -storetype PKCS12 -keystore "$DSHU_ANDROID_KEYSTORE" -storepass:env DSHU_ANDROID_KEYSTORE_PASSWORD -alias "$DSHU_ANDROID_KEY_ALIAS" -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=WaterRun"
+
+# For every release; builds app-release.apk
+python apps/android/runtime/prepare.py --release
+```
+
+Sign every later version with the same `android.p12`. An APK built with a different signing key cannot be installed over an existing build, so back up that file and its password outside the repository and never commit them.
 
 <details>
 <summary>Running the device tests on an emulator</summary>
@@ -184,7 +196,9 @@ pnpm run test:android:device -- --serial emulator-5596
 <details>
 <summary>What the build script does</summary>
 
-[prepare.py](runtime/prepare.py) downloads and verifies [PRoot and the other startup components](runtime/termux.lock), the [Fedora base image](runtime/fedora.py) and the [RPM packages](runtime/fedora.lock) from pinned lists. It then cross-compiles the pseudoterminal and file lock, and checks 16 KiB page alignment and `GNU_RELRO`. Set `DSHU_ANDROID_CACHE` to reuse downloads. If you have already prepared the same ABI and changed only Web or Host code, you can add `--host-only`.
+[prepare.py](runtime/prepare.py) downloads and verifies the [startup components](runtime/termux.lock), the [Fedora base image](runtime/fedora.py) and the [RPM packages](runtime/fedora.lock) from pinned lists. It then compiles a [patched PRoot](runtime/proot.py), the pseudoterminal and the file lock from source, and checks 16 KiB page alignment and `GNU_RELRO`. Set `DSHU_ANDROID_CACHE` to reuse downloads. If you have already prepared the same ABI and changed only Web or Host code, you can add `--host-only`.
+
+[locks.py](runtime/locks.py) lists available Fedora and Termux updates and checks their dependencies. Add `--write` to rewrite both lists. Termux deletes old versions, so run it first when a download returns 404. The update steps are in the [runtime maintenance notes](../../.agents/requirements/2026-12-31-android-runtime.md#跟进-fedora).
 
 </details>
 
@@ -192,6 +206,7 @@ pnpm run test:android:device -- --serial emulator-5596
 ## Limitations
 
 - **It is not a virtual machine**: PRoot shares the Android kernel and the app's permissions. There is no full `systemd`, and you cannot load kernel modules or run Docker. Do not use it to isolate untrusted programs.
+- **Phone kernels are restricted**: ports below 1024 cannot be used. AddressSanitizer and similar tools do not run on most phones; use `valgrind` instead.
 - **Heavy file access is slower**: installing dependencies or walking a large repository takes longer than on a computer. Kernels older than Linux 4.8 also need a slower compatibility method.
 - **Some desktop features are missing**: Computer Use, Landlock, Frida and the Kuna decompiler do not support Android.
 - **The system WebView must be recent enough**: if it is too old, Develop cannot open and the app asks you to update it. Files and Terminal still work.

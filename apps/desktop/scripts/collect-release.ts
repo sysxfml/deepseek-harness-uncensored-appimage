@@ -11,14 +11,15 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import yaml from 'js-yaml'
 import { z } from 'zod'
+import { verifyAndroidSigning } from './android-package.ts'
 import { blockmaps, verifyReleaseFeed, verifyReleaseFile } from './release-layout.ts'
 import { writeStoredZip } from './release-zip.ts'
 
 /** Installer container a collected artifact uses. */
-export type ReleaseArtifactFormat = 'deb' | 'dmg' | 'exe' | 'rpm' | 'AppImage' | 'tar.gz'
+export type ReleaseArtifactFormat = 'apk' | 'deb' | 'dmg' | 'exe' | 'rpm' | 'AppImage' | 'tar.gz'
 
 /** Operating system the artifact installs on. */
-type ReleaseArtifactPlatform = 'darwin' | 'linux' | 'win32'
+type ReleaseArtifactPlatform = 'android' | 'darwin' | 'linux' | 'win32'
 
 /** One artifact copied into the release directory. */
 interface ReleaseArtifact {
@@ -60,10 +61,11 @@ const SIGNATURES: Record<ReleaseArtifactFormat, (path: string, bytes: number) =>
     const head = await readBytes(path, 0, 2)
     if (head[0] !== 0x1f || head[1] !== 0x8b) throw new Error('is not gzip compressed')
   },
+  apk: verifyAndroidSigning,
 }
 
 const FORMAT_EXTENSIONS: readonly (readonly [ReleaseArtifactFormat, string])[] = [
-  ['tar.gz', '.tar.gz'], ['deb', '.deb'], ['rpm', '.rpm'], ['AppImage', '.AppImage'], ['dmg', '.dmg'], ['exe', '.exe'],
+  ['tar.gz', '.tar.gz'], ['deb', '.deb'], ['rpm', '.rpm'], ['AppImage', '.AppImage'], ['dmg', '.dmg'], ['exe', '.exe'], ['apk', '.apk'],
 ]
 
 async function readBytes(path: string, start: number, length: number): Promise<Buffer> {
@@ -81,6 +83,7 @@ function formatOf(path: string): ReleaseArtifactFormat {
 }
 
 function platformOf(target: string): ReleaseArtifactPlatform {
+  if (target === 'android-arm64') return 'android'
   if (!/^(?:win|mac|linux)-(?:x64|arm64)$/u.test(target)) throw new Error(`release collect: unsupported target ${JSON.stringify(target)}`)
   if (target.startsWith('win-')) return 'win32'
   if (target.startsWith('mac-')) return 'darwin'
@@ -109,7 +112,7 @@ function releaseName(version: string, target: string, format: ReleaseArtifactFor
 const README_TEMPLATE_PATH = fileURLToPath(new URL('./release-readme-template.txt', import.meta.url))
 
 /** Order the artifact blocks appear in the README, matching how a reader picks a platform. */
-const README_FORMAT_ORDER: readonly ReleaseArtifactFormat[] = ['exe', 'dmg', 'deb', 'rpm', 'AppImage', 'tar.gz']
+const README_FORMAT_ORDER: readonly ReleaseArtifactFormat[] = ['exe', 'dmg', 'deb', 'rpm', 'AppImage', 'tar.gz', 'apk']
 
 /** Order architectures inside one format: x64 first, then arm64. */
 const README_ARCH_ORDER: readonly ('x64' | 'arm64')[] = ['x64', 'arm64']
@@ -130,6 +133,7 @@ function readmeLabel(artifact: ReleaseArtifact): string {
     case 'rpm': return `Fedora / RHEL / Rocky · ${artifact.arch}`
     case 'AppImage': return `Linux AppImage · ${artifact.arch}`
     case 'tar.gz': return `Linux 免安装包 · ${artifact.arch}`
+    case 'apk': return `Android · ${artifact.arch}`
   }
 }
 
@@ -146,6 +150,7 @@ function readmeCommand(artifact: ReleaseArtifact): string {
     case 'rpm': return `$ sudo dnf install ./${artifact.name}`
     case 'AppImage': return `$ chmod +x ./${artifact.name} && ./${artifact.name}`
     case 'tar.gz': return `$ tar -xzf ${artifact.name}`
+    case 'apk': return '在设备上打开，允许此来源后安装'
   }
 }
 
@@ -263,6 +268,7 @@ export async function collectRelease(options: CollectReleaseOptions): Promise<re
     const source = resolve(entry.path)
     const format = formatOf(source)
     const platform = platformOf(entry.target)
+    if ((format === 'apk') !== (platform === 'android')) throw new Error(`release collect: ${basename(source)} does not install on ${entry.target}`)
     const file = await stat(source)
     if (!file.isFile() || file.size === 0) throw new Error(`release collect: ${source} is not a nonempty file`)
     await SIGNATURES[format](source, file.size).catch((error: unknown) => {

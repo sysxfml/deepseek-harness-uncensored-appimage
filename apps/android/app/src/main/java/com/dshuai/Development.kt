@@ -1,5 +1,6 @@
 package com.dshuai
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.net.Uri
 import android.os.Message
 import android.view.Gravity
 import android.view.View
+import android.view.animation.PathInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
@@ -157,7 +159,8 @@ internal class Development(
         pageReady = selected?.let { it.page != null && it.problem == null } == true,
         rightSidebarAvailable = rightSidebarAvailable,
     )
-    private var webDragging = false
+    private val touchGuard = WebTouchGestureGuard()
+    private val clearGesturePending = Runnable { touchGuard.onTimeout() }
     private var editorDialog = false
     private var overlayOpen = false
     private var fullscreenOverlayOpen = false
@@ -184,7 +187,28 @@ internal class Development(
         isRemote = isRemote,
         hasWebViewProblem = selected?.problem != null,
     )
-    val blocksSwipe get() = isRemote || webDragging || editorDialog || overlayOpen || fullscreenOverlayOpen || welcomeScene || loadingFullscreen
+    val blocksSwipe get() = isRemote || touchGuard.reserved || editorDialog || overlayOpen || fullscreenOverlayOpen || sidebarOpen || welcomeScene || loadingFullscreen
+    val awaitingGestureDecision get() = touchGuard.pending && !isRemote && local?.page != null && !blocksSwipe
+
+    fun beginTouchCheck() {
+        removeCallbacks(clearGesturePending)
+        if (isRemote || local?.page == null || blocksSwipe) {
+            touchGuard.endTouch()
+            return
+        }
+        touchGuard.beginTouch()
+        postDelayed(clearGesturePending, 90L)
+    }
+
+    fun endTouchCheck() {
+        removeCallbacks(clearGesturePending)
+        touchGuard.endTouch()
+    }
+
+    override fun onDetachedFromWindow() {
+        endTouchCheck()
+        super.onDetachedFromWindow()
+    }
     private var state: HostState = HostState.Launching
 
     private fun syncWelcomeFullscreen() {
@@ -248,13 +272,14 @@ internal class Development(
         context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(view.windowToken, 0)
         view.evaluateJavascript("""
             (() => {
-              const back = document.querySelector('[data-sidebar-right-mobile-back]');
-              if (back) { back.click(); return; }
-              const panel = document.querySelector('[data-sidebar-right-panel]');
+              const visible = (sel) => Array.from(document.querySelectorAll(sel)).find(el => !el.closest('[hidden]'));
+              const panel = visible('[data-sidebar-right-panel]');
               const isOpen = !!(panel && panel.hasAttribute('data-sidebar-right-open'));
               const btn = isOpen
-                ? (document.querySelector('[data-sidebar-right-toggle]') || document.querySelector('[data-sidebar-right-expand]'))
-                : (document.querySelector('[data-sidebar-right-expand]') || document.querySelector('[data-sidebar-right-toggle]'));
+                ? (panel.querySelector('[data-sidebar-right-mobile-back]')
+                  || visible('[data-sidebar-right-toggle]')
+                  || visible('[data-sidebar-right-expand]'))
+                : (visible('[data-sidebar-right-expand]') || visible('[data-sidebar-right-toggle]'));
               if (!btn) return;
               btn.click();
               requestAnimationFrame(() => {
@@ -296,8 +321,8 @@ internal class Development(
         if ((!overlayOpen && !editorDialog) || !view.isShown || isRemote) return false
         view.evaluateJavascript("""
             (function() {
-              const sel = '[role="dialog"]:not([aria-hidden="true"]):not([data-exiting]),[role="menu"]:not([aria-hidden="true"]):not([data-exiting]),[data-menu-popup]:not([aria-hidden="true"]):not([data-exiting]),[data-mobile-sheet="true"]:not([aria-hidden="true"]):not([data-exiting]),[data-trigger-menu],[data-popup-select]';
-              const open = document.querySelectorAll(sel);
+              const sel = '[role="dialog"]:not([aria-hidden="true"]):not([data-exiting]):not([data-shortcut-modal="sidebar"]),[role="menu"]:not([aria-hidden="true"]):not([data-exiting]),[data-menu-popup]:not([aria-hidden="true"]):not([data-exiting]),[data-mobile-sheet="true"]:not([aria-hidden="true"]):not([data-exiting]),[data-trigger-menu],[data-popup-select]';
+              const open = Array.from(document.querySelectorAll(sel)).filter(el => !el.closest('[inert],[hidden],[aria-hidden="true"],[data-exiting]'));
               if (open.length === 0) return;
               const top = open[open.length - 1];
               const active = document.activeElement;
@@ -531,11 +556,12 @@ internal class Development(
             loadingActive = false
             syncLoadingFullscreen()
             syncChrome()
-            if (animateReveal && loadingStage.visibility == VISIBLE) {
+            if (animateReveal && loadingStage.visibility == VISIBLE && ValueAnimator.areAnimatorsEnabled()) {
                 loadingStage.animate().cancel()
                 loadingStage.animate()
                     .alpha(0f)
-                    .setDuration(160L)
+                    .setDuration(220L)
+                    .setInterpolator(PathInterpolator(0.05f, 0.7f, 0.1f, 1f))
                     .withEndAction {
                         if (!loadingActive) {
                             loadingStage.visibility = GONE
@@ -750,7 +776,7 @@ internal class Development(
                     }
                     "fullSwipe:on", "fullSwipe:off",
                     "wakeLock:on", "wakeLock:off",
-                    "storage", "keepalive", "connect", "shortcuts", "about", "repair", "stop" -> onShellAction(command)
+                    "update", "storage", "keepalive", "connect", "shortcuts", "about", "repair", "stop" -> onShellAction(command)
                 }
             }
             WebViewCompat.addWebMessageListener(page, "DshuNativeOpen", setOf(origin)) {
@@ -775,7 +801,10 @@ internal class Development(
                 if (!mainFrame || page !== local?.page || value == null || value.length > 1024 * 1024) return@addWebMessageListener
                 val data = try { JSONObject(value) } catch (invalid: org.json.JSONException) { return@addWebMessageListener }
                 when (data.optString("kind")) {
-                    "gesture" -> webDragging = data.optBoolean("reserved")
+                    "gesture" -> if (data.optBoolean("down")) {
+                        removeCallbacks(clearGesturePending)
+                        touchGuard.onWebDown(data.optBoolean("reserved"))
+                    }
                     "editor" -> editorDialog = data.optBoolean("open")
                     "overlay" -> overlayOpen = data.optBoolean("open")
                     "fullscreen-overlay" -> {
@@ -855,7 +884,7 @@ internal class Development(
                     target.contentReady = false
                     clearWorkspaces()
                     settingsPort = null
-                    webDragging = false
+                    endTouchCheck()
                     editorDialog = false
                     overlayOpen = false
                     fullscreenOverlayOpen = false
@@ -917,16 +946,17 @@ internal class Development(
                       let lastRightAvailable = false;
                       let scheduled = false;
                       const overlaySelector = [
-                        '[role="dialog"]:not([aria-hidden="true"]):not([data-exiting])',
+                        '[role="dialog"]:not([aria-hidden="true"]):not([data-exiting]):not([data-shortcut-modal="sidebar"])',
                         '[role="menu"]:not([aria-hidden="true"]):not([data-exiting])',
                         '[data-menu-popup]:not([aria-hidden="true"]):not([data-exiting])',
                         '[data-mobile-sheet="true"]:not([aria-hidden="true"]):not([data-exiting])',
                         '[data-trigger-menu]',
                         '[data-popup-select]',
                       ].join(',');
+                      const isActiveOverlay = (el) => !el.closest('[inert],[hidden],[aria-hidden="true"],[data-exiting]');
                       const fullscreenSelector = [
-                        '[data-mobile-fullscreen-active="true"]:not([aria-hidden="true"]):not([data-exiting])',
-                        '[data-mobile-settings="true"]:not([aria-hidden="true"]):not([data-exiting])',
+                        '[data-mobile-fullscreen-active="true"]',
+                        '[data-mobile-settings="true"]',
                       ].join(',');
                       const updateOverlays = () => {
                         scheduled = false;
@@ -935,7 +965,7 @@ internal class Development(
                           lastDialog = open;
                           DshuWorkspace.postMessage(JSON.stringify({kind:'editor', open}));
                         }
-                        const overlay = !!document.querySelector(overlaySelector);
+                        const overlay = Array.from(document.querySelectorAll(overlaySelector)).some(isActiveOverlay);
                         if (lastOverlay !== overlay) {
                           lastOverlay = overlay;
                           DshuWorkspace.postMessage(JSON.stringify({kind:'overlay', open: overlay}));
@@ -958,10 +988,12 @@ internal class Development(
                           lastSidebarAvailable = sidebarAvailable;
                           DshuWorkspace.postMessage(JSON.stringify({kind:'sidebar', open: sidebar, available: sidebarAvailable}));
                         }
+                        const visible = (sel) => Array.from(document.querySelectorAll(sel)).find(el => !el.closest('[hidden]'));
                         const inGlobalPanel = !!document.querySelector('[data-global-panel]');
-                        const rightPanel = document.querySelector('[data-sidebar-right-panel]');
+                        const rightPanel = visible('[data-sidebar-right-panel]');
                         const rightOpen = !inGlobalPanel && !!(rightPanel && rightPanel.hasAttribute('data-sidebar-right-open'));
-                        const rightAvailable = !inGlobalPanel && !!(rightPanel && (rightPanel.getAttribute('data-mobile-rightbar') === 'true' || sidebarAvailable));
+                        const hasRightControl = rightOpen || !!visible('[data-sidebar-right-expand]') || !!visible('[data-sidebar-right-toggle]');
+                        const rightAvailable = !inGlobalPanel && !!(rightPanel && hasRightControl && (rightPanel.getAttribute('data-mobile-rightbar') === 'true' || sidebarAvailable));
                         if (lastRightOpen !== rightOpen || lastRightAvailable !== rightAvailable) {
                           lastRightOpen = rightOpen;
                           lastRightAvailable = rightAvailable;
@@ -977,7 +1009,7 @@ internal class Development(
                         childList: true,
                         subtree: true,
                         attributes: true,
-                        attributeFilter: ['data-sidebar-drawer', 'data-sidebar-collapsed', 'data-mobile-rightbar', 'data-sidebar-right-open', 'data-global-panel', 'aria-hidden', 'data-exiting', 'role', 'data-mobile-sheet', 'data-menu-popup', 'data-trigger-menu', 'data-popup-select', 'data-mobile-fullscreen-active', 'data-mobile-settings'],
+                        attributeFilter: ['hidden', 'inert', 'data-sidebar-drawer', 'data-sidebar-collapsed', 'data-mobile-rightbar', 'data-sidebar-right-open', 'data-global-panel', 'aria-hidden', 'data-exiting', 'role', 'data-mobile-sheet', 'data-menu-popup', 'data-trigger-menu', 'data-popup-select', 'data-mobile-fullscreen-active', 'data-mobile-settings'],
                       });
                       updateOverlays();
                       const publish = () => DshuWorkspace.postMessage(JSON.stringify({
@@ -1017,11 +1049,11 @@ internal class Development(
                         });
                         bootObserver.observe(bootRoot, {childList:true, subtree:true});
                       }
-                      const gesture = reserved => DshuWorkspace.postMessage(JSON.stringify({kind: 'gesture', reserved}));
+                      const gesture = (reserved) => DshuWorkspace.postMessage(JSON.stringify({kind: 'gesture', reserved, down: true}));
                       const reserveFromEvent = event => {
                         const reserved = event.composedPath().some(node => node instanceof Element && (
-                          node.matches('input,textarea,pre,table,[contenteditable=true],[role=slider],[draggable=true]') ||
-                          node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)
+                          node.matches('input,textarea,pre,table,[contenteditable=true],[role=slider],[draggable=true],[data-checkpoint-id]') ||
+                          (node.scrollWidth > node.clientWidth + 1 && /auto|scroll|overlay/.test(getComputedStyle(node).overflowX))
                         ));
                         gesture(reserved || !getSelection().isCollapsed);
                       };
@@ -1029,8 +1061,6 @@ internal class Development(
                       document.addEventListener('pointerdown', event => {
                         if (event.pointerType !== 'mouse') reserveFromEvent(event);
                       }, {passive:true,capture:true});
-                      for (const name of ['touchend','touchcancel','pointerup','pointercancel'])
-                        document.addEventListener(name, () => gesture(false), {passive:true,capture:true});
                       new MutationObserver(publish).observe(document.body, {
                         attributes: true, attributeFilter: ['data-ds-dark-theme','data-dsh-mode']
                       });
@@ -1105,7 +1135,7 @@ internal class Development(
         if (local === target) {
             clearWorkspaces()
             settingsPort = null
-            webDragging = false
+            endTouchCheck()
             editorDialog = false
             overlayOpen = false
             fullscreenOverlayOpen = false
@@ -1208,6 +1238,41 @@ internal fun shouldHideTopBarForDevelopStatus(
     isRemote: Boolean,
     hasWebViewProblem: Boolean,
 ): Boolean = loadingVisible || (!isRemote && statusVisible && !hasWebViewProblem)
+
+/**
+ * Tracks whether the active touch in the local WebView started inside a horizontally scrollable
+ * or interactive element. Touch start and end stay on Android's native touch stream so Blink's
+ * mid-scroll pointercancel and touchcancel events cannot clear a reservation mid-swipe.
+ */
+internal class WebTouchGestureGuard {
+    private var active = false
+    var pending = false
+        private set
+    var reserved = false
+        private set
+
+    fun beginTouch() {
+        active = true
+        pending = true
+        reserved = false
+    }
+
+    fun onWebDown(isReserved: Boolean) {
+        if (!active) return
+        pending = false
+        if (isReserved) reserved = true
+    }
+
+    fun onTimeout() {
+        pending = false
+    }
+
+    fun endTouch() {
+        active = false
+        pending = false
+        reserved = false
+    }
+}
 
 /** Accept an explicit HTTPS origin or a private IPv4 HTTP desktop address. */
 internal fun desktopAddress(text: String): Uri? {

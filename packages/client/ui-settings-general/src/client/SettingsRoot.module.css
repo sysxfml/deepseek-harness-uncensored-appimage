@@ -79,6 +79,7 @@
   inset: var(--dsh-frame-chrome-top, 0px) 0 0;
   background: var(--dsw-alias-bg-mask-1);
   backdrop-filter: var(--dsw-mask-blur);
+  animation: settingsMaskEnter var(--dsh-duration-medium1, 250ms) var(--dsh-ease-standard-decelerate, cubic-bezier(0, 0, 0, 1));
 }
 
 /* Settings uses a shared 1000×800 panel; longer sections scroll
@@ -108,6 +109,7 @@
   overflow: hidden;
   background: var(--dsw-alias-bg-layer-2);
   box-shadow: var(--dsw-elevation-prominent);
+  animation: settingsDialogEnter var(--dsh-duration-medium1, 250ms) var(--dsh-ease-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
   /* Elevated surface: the scrollbar thumb takes the l2 elevation tokens.
      Declared on the panel rather than the scrolling `.options` child so the
      elevation choice sits with the surface; the custom properties inherit
@@ -115,6 +117,107 @@
      styles/scrollbar.css for the rebinding contract). */
   --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+}
+
+.overlay[data-exiting] {
+  pointer-events: none;
+}
+
+.overlay[data-exiting] .mask {
+  animation: settingsMaskExit var(--dsh-duration-short3, 150ms) var(--dsh-ease-standard-accelerate, cubic-bezier(0.3, 0, 1, 1)) both;
+}
+
+.overlay[data-exiting] .panel {
+  animation: settingsDialogExit var(--dsh-duration-short3, 150ms) var(--dsh-ease-emphasized-accelerate, cubic-bezier(0.3, 0, 0.8, 0.15)) both;
+}
+
+.overlay[data-mobile-settings='true'] .panel {
+  animation: settingsMobileEnter var(--dsh-duration-medium2, 300ms) var(--dsh-ease-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
+}
+
+.overlay[data-mobile-settings='true'][data-exiting] .panel {
+  animation: settingsMobileExit var(--dsh-duration-short4, 200ms) var(--dsh-ease-emphasized-accelerate, cubic-bezier(0.3, 0, 0.8, 0.15)) both;
+}
+
+.navTitleText {
+  animation: settingsTitleEnter var(--dsh-duration-short4, 200ms) var(--dsh-ease-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
+}
+
+.nav[data-nav-enter='back'] {
+  animation: settingsAxisBack var(--dsh-duration-medium1, 250ms) var(--dsh-ease-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
+}
+
+.options[data-section-enter='forward'] {
+  animation: settingsAxisForward 280ms var(--dsh-ease-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
+}
+
+.options[data-section-enter='fade'] {
+  animation: settingsSectionFade 180ms var(--dsh-ease-emphasized-decelerate, cubic-bezier(0.05, 0.7, 0.1, 1));
+}
+
+@keyframes settingsMaskEnter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes settingsMaskExit {
+  to { opacity: 0; }
+}
+
+@keyframes settingsDialogEnter {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes settingsDialogExit {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(6px) scale(0.97); }
+}
+
+/* Material Design 3 Shared-Axis X enter/exit for full-screen mobile settings and L1 <-> L2 pages. */
+@keyframes settingsMobileEnter {
+  from { opacity: 0; transform: translateX(30px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes settingsMobileExit {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateX(30px); }
+}
+
+@keyframes settingsAxisForward {
+  from { opacity: 0; transform: translateX(30px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes settingsAxisBack {
+  from { opacity: 0; transform: translateX(-30px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes settingsTitleEnter {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes settingsSectionFade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mask,
+  .panel,
+  .overlay[data-exiting] .mask,
+  .overlay[data-exiting] .panel,
+  .overlay[data-mobile-settings='true'] .panel,
+  .overlay[data-mobile-settings='true'][data-exiting] .panel,
+  .navTitleText,
+  .nav[data-nav-enter='back'],
+  .options[data-section-enter='forward'],
+  .options[data-section-enter='fade'] {
+    animation: none;
+  }
 }
 
 .panel:focus {
@@ -167,6 +270,7 @@
   padding: 0;
   border: none;
   border-radius: 999px;
+  corner-shape: round;
   background: transparent;
   color: var(--dsw-alias-label-primary);
   cursor: pointer;
@@ -267,7 +371,7 @@
 
 .mobileConfigCard {
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: var(--dsw-radius-lg);
   background: var(--dsw-alias-bg-layer-2);
   border: 0.5px solid var(--dsw-alias-border-l2);
 }
@@ -328,27 +432,27 @@
    with compact horizontal margins so rotating from portrait phone switches
    seamlessly into desktop-like split navigation. */
 @media (min-width: 601px) and (max-width: 860px) {
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .panel {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .panel {
     grid-template-columns: 164px minmax(0, 1fr);
     width: calc(100vw - 24px);
     max-width: none;
     height: calc(100dvh - 24px);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .options {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .options {
     padding: 0 18px 20px;
   }
 }
 
 /* Full-page two-column Settings for tablets and landscape phones: edge-to-edge
    layout with top-left Back header and zero outer modal margins. */
-:global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay[data-mobile-settings-landscape='true'] {
+:global(html:not([data-windows-titlebar]):not([data-platform])) .overlay[data-mobile-settings-landscape='true'] {
   position: absolute;
   height: 100%;
   background: var(--dsw-alias-bg-layer-2);
 }
 
-:global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay[data-mobile-settings-landscape='true'] .panel {
+:global(html:not([data-windows-titlebar]):not([data-platform])) .overlay[data-mobile-settings-landscape='true'] .panel {
   grid-template-columns: 188px minmax(0, 1fr);
   width: 100%;
   max-width: none;
@@ -357,14 +461,14 @@
   box-shadow: none;
 }
 
-:global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay[data-mobile-settings-landscape='true'] .navTitle {
+:global(html:not([data-windows-titlebar]):not([data-platform])) .overlay[data-mobile-settings-landscape='true'] .navTitle {
   padding: 10px 10px 10px 14px;
   min-height: 50px;
   box-sizing: border-box;
   border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
-:global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay[data-mobile-settings-landscape='true'] .header {
+:global(html:not([data-windows-titlebar]):not([data-platform])) .overlay[data-mobile-settings-landscape='true'] .header {
   height: auto;
   min-height: 50px;
   align-items: center;
@@ -372,46 +476,46 @@
   border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
-:global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay[data-mobile-settings-landscape='true'] .nav {
+:global(html:not([data-windows-titlebar]):not([data-platform])) .overlay[data-mobile-settings-landscape='true'] .nav {
   padding: 10px 10px max(12px, env(safe-area-inset-bottom));
   border-right: 0.5px solid var(--dsw-alias-border-l2);
 }
 
-:global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay[data-mobile-settings-landscape='true'] .options {
+:global(html:not([data-windows-titlebar]):not([data-platform])) .overlay[data-mobile-settings-landscape='true'] .options {
   padding: 16px 24px max(24px, env(safe-area-inset-bottom));
 }
 
 @media (max-width: 860px) {
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay[data-mobile-settings-landscape='true'] .panel {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .overlay[data-mobile-settings-landscape='true'] .panel {
     grid-template-columns: 168px minmax(0, 1fr);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay[data-mobile-settings-landscape='true'] .options {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .overlay[data-mobile-settings-landscape='true'] .options {
     padding: 12px 18px max(20px, env(safe-area-inset-bottom));
   }
 }
 
 /* Landscape phones (touch screens at most 480px tall): tighter vertical bars. */
 @media (pointer: coarse) and (max-height: 480px) {
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay[data-mobile-settings-landscape='true'] .panel {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .overlay[data-mobile-settings-landscape='true'] .panel {
     grid-template-columns: 168px minmax(0, 1fr);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay[data-mobile-settings-landscape='true'] .navTitle {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .overlay[data-mobile-settings-landscape='true'] .navTitle {
     padding: 8px 8px 8px 12px;
     min-height: 44px;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay[data-mobile-settings-landscape='true'] .header {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .overlay[data-mobile-settings-landscape='true'] .header {
     min-height: 44px;
     padding: 6px 12px;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay[data-mobile-settings-landscape='true'] .nav {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .overlay[data-mobile-settings-landscape='true'] .nav {
     padding: 8px 8px max(10px, env(safe-area-inset-bottom));
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay[data-mobile-settings-landscape='true'] .options {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .overlay[data-mobile-settings-landscape='true'] .options {
     padding: 10px 16px max(16px, env(safe-area-inset-bottom));
   }
 }
@@ -423,13 +527,13 @@
    duplicate section heading. Windows custom captions and macOS native
    titlebars retain the desktop rail. */
 @media (max-width: 600px) {
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .overlay {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .overlay {
     position: absolute;
     height: 100%;
     background: var(--dsw-alias-bg-base);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .panel {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .panel {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas:
@@ -443,11 +547,11 @@
     background: var(--dsw-alias-bg-base);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .panel[data-settings-mobile-view='detail'] {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .panel[data-settings-mobile-view='detail'] {
     background: var(--dsw-alias-bg-layer-2);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .navTitle {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .navTitle {
     min-height: 52px;
     box-sizing: border-box;
     padding: 10px 12px 10px 12px;
@@ -457,11 +561,11 @@
     line-height: 24px;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .navTitleWithBack {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .navTitleWithBack {
     padding-left: 10px;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .header {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .header {
     height: auto;
     min-height: 52px;
     box-sizing: border-box;
@@ -471,22 +575,22 @@
     background: var(--dsw-alias-bg-layer-2);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .nav {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .nav {
     grid-area: body;
     padding: 14px 14px max(24px, env(safe-area-inset-bottom));
     overflow-y: auto;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .navList {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .navList {
     flex-direction: column;
     gap: 0;
     overflow: hidden;
-    border-radius: 16px;
+    border-radius: var(--dsw-radius-lg);
     background: var(--dsw-alias-bg-layer-2);
     border: 0.5px solid var(--dsw-alias-border-l2);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .navCell {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .navCell {
     height: auto;
     min-height: 62px;
     padding: 12px 14px;
@@ -497,62 +601,62 @@
     font-weight: 500;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .navCell + .navCell {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .navCell + .navCell {
     border-top: 0.5px solid var(--dsw-alias-border-l2);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .navCell:active {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .navCell:active {
     background: var(--dsw-alias-interactive-bg-hover);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .navIcon {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .navIcon {
     width: 36px;
     height: 36px;
     align-items: center;
     justify-content: center;
-    border-radius: 10px;
+    border-radius: var(--dsw-radius-md);
     background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 13%, var(--dsw-alias-bg-layer-1));
     color: var(--dsw-alias-state-business-primary);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .navIcon[data-section-id='models'] {
-    background: color-mix(in srgb, #6366f1 14%, var(--dsw-alias-bg-layer-1));
-    color: light-dark(#4f46e5, #a5b4fc);
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .navIcon[data-section-id='models'] {
+    background: color-mix(in srgb, var(--dsw-alias-state-done-primary) 14%, var(--dsw-alias-bg-layer-1));
+    color: var(--dsw-alias-state-done-primary);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .navIcon[data-section-id='agent-presets'] {
-    background: color-mix(in srgb, var(--dsh-mode-accent, #2563eb) 14%, var(--dsw-alias-bg-layer-1));
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .navIcon[data-section-id='agent-presets'] {
+    background: color-mix(in srgb, var(--dsh-mode-accent, var(--dsw-alias-state-business-primary)) 14%, var(--dsw-alias-bg-layer-1));
     color: var(--dsh-mode-accent, var(--dsw-alias-state-business-primary));
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .navIcon[data-section-id='remote-connection'] {
-    background: color-mix(in srgb, #0d9488 14%, var(--dsw-alias-bg-layer-1));
-    color: light-dark(#0f766e, #5eead4);
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .navIcon[data-section-id='remote-connection'] {
+    background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 14%, var(--dsw-alias-bg-layer-1));
+    color: var(--dsw-alias-state-success-primary);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .navIcon[data-section-id='plugins'] {
-    background: color-mix(in srgb, #d97706 14%, var(--dsw-alias-bg-layer-1));
-    color: light-dark(#b45309, #fcd34d);
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .navIcon[data-section-id='plugins'] {
+    background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, var(--dsw-alias-bg-layer-1));
+    color: var(--dsw-alias-state-warn-primary);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .navIcon[data-section-id='archived-sessions'] {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .navIcon[data-section-id='archived-sessions'] {
     background: var(--dsw-alias-bg-module-platform);
     color: var(--dsw-alias-label-secondary);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .mobileConfigGroup {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .mobileConfigGroup {
     display: block;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .mobileConfigGroup:not(:has(button)) {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .mobileConfigGroup:not(:has(button)) {
     display: none;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .mobileConfigCard {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .mobileConfigCard {
     position: relative;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .mobileConfigIcon {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .mobileConfigIcon {
     position: absolute;
     left: 14px;
     top: 50%;
@@ -562,18 +666,18 @@
     justify-content: center;
     width: 34px;
     height: 34px;
-    border-radius: 10px;
-    background: color-mix(in srgb, #64748b 16%, var(--dsw-alias-bg-layer-1));
+    border-radius: var(--dsw-radius-md);
+    background: color-mix(in srgb, var(--dsw-alias-label-secondary) 14%, var(--dsw-alias-bg-layer-1));
     color: var(--dsw-alias-label-secondary);
     pointer-events: none;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .mobileConfigCard > div {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .mobileConfigCard > div {
     display: block;
     width: 100%;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .mobileConfigCard button {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .mobileConfigCard button {
     display: flex;
     align-items: flex-start;
     justify-content: flex-start;
@@ -592,7 +696,7 @@
     text-align: left;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .mobileConfigSubtitle {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .mobileConfigSubtitle {
     position: absolute;
     left: 62px;
     right: 40px;
@@ -606,7 +710,7 @@
     pointer-events: none;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .mobileConfigChevron {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .mobileConfigChevron {
     position: absolute;
     right: 14px;
     top: 50%;
@@ -615,18 +719,18 @@
     pointer-events: none;
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .mobileConfigCard button:active {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .mobileConfigCard button:active {
     background: var(--dsw-alias-interactive-bg-hover);
   }
 
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .options {
+  :global(html:not([data-windows-titlebar]):not([data-platform])) .options {
     grid-area: body;
     padding: 12px 16px max(28px, env(safe-area-inset-bottom));
   }
 
   /* In mobile Level-2 detail view, the AppBar already shows `← Section`, so
      suppress any redundant section-top h2 inside the scrolling body. */
-  :global(html:not([data-windows-titlebar]):not([data-platform='darwin']))
+  :global(html:not([data-windows-titlebar]):not([data-platform]))
     .panel[data-settings-mobile-view='detail'] .options :global([data-settings-section-title]) {
     display: none;
   }

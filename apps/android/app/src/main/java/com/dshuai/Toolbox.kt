@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
-import android.widget.ScrollView
 import java.io.File
 
 /** Examples contain no line terminator. Insertion leaves execution to the user. */
@@ -23,14 +22,14 @@ internal fun Context.showToolbox(palette: Palette, paths: RuntimePaths, insert: 
             "zoxide --version", "jq --help", "yq --version", "tokei --version", "hyperfine --version",
             "shfmt --version", "grep --help", "find --help", "sed --help", "gawk --version"),
         R.string.tools_terminal to listOf("fastfetch", "neofetch", "btop --version", "htop --version", "nvim --version",
-            "tmux -V", "ncdu --version", "duf --version", "lsof -v", "strace --version", "tree -L 2", "tig --version",
+            "micro --version", "tmux -V", "ncdu --version", "duf --version", "lsof -v", "strace --version", "tree -L 2", "tig --version",
             "nano --version", "vi --version", "patch --version", "7z i", "zstd --version", "tar --version",
             "zip -v", "unzip -v", "xz --version", "bc --version"),
         R.string.tools_linux to listOf("cat /etc/fedora-release", "dnf --version", "rpm -qa", "uname -m"),
     )
     val form = column().apply { setPadding(dp(18), dp(4), dp(18), dp(16)) }
     val dialog = palette.dialog(this).setTitle(R.string.toolbox)
-        .setView(ScrollView(this).apply { addView(form) })
+        .setView(scrolling(form))
         .setNegativeButton(android.R.string.cancel, null).create()
     form.item(label(getString(R.string.tools_guide), palette.minor, 13f))
     for ((section, examples) in sections) {

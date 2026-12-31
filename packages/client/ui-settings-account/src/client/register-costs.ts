@@ -1,21 +1,20 @@
 /** Owner-only history reads, visible only during an active access grant. */
 import type { Context } from '@deepseek-ai/cordis'
 import type { ResourceProvider } from '@deepseek-ai/dsh-client-resources/client'
-import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { CostLayout } from '@deepseek-ai/dsh-costs/types'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type {} from '@deepseek-ai/dsh-client-ui-file-actions/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { SpendChange, SpendCursor, SpendPeriod, SpendReport, SpendWindowPoint } from '@deepseek-ai/dsh-spend-limit/types'
+import type { SpendChange, SpendPeriod, SpendReport, SpendWindowPoint } from '@deepseek-ai/dsh-spend-limit/types'
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 import type { SpendingController } from './spending-controller.ts'
 import type { registerBalance } from './balance.ts'
-import { AccountCosts, SessionCosts, type CostInjected } from './Costs.tsx'
+import { SessionCosts, type CostInjected } from './Costs.tsx'
 import { costCsv } from './cost-report.ts'
 import { CostLedgerStore } from './cost-ledger.ts'
 import { CostLayoutController } from './cost-layout.ts'
-import { costStreamProvider } from './cost-stream.ts'
+import { billOfAddress, costStreamProvider, readBill, type CostStreamDeps } from './cost-stream.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface ResourceProtocolMap {
@@ -25,30 +24,21 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 }
 
 /**
- * Register history resources and both views for the active spending owner.
+ * Register history resources and the conversation Costs view for the active spending owner.
  * @param ctx - Spending resource scope.
  * @param controller - Rolling window controller.
- * @param open - Account menu request.
  * @param balance - Shared balance polling and identity lifetime.
  */
-export function registerCosts(ctx: Context, controller: SpendingController, open: SnapshotStore<boolean>,
+export function registerCosts(ctx: Context, controller: SpendingController,
   balance: ReturnType<typeof registerBalance>): void {
   ctx.remoteAccess.whenAccess('spending/costPage', function* () {
+    const page: CostStreamDeps['page'] = (cursor, billingId) => ctx.remote.spending.costPage(cursor, billingId)
     const provider: ResourceProvider<'cost-history'> = {
       protocol: 'cost-history',
-      async *open(_address, { signal }) {
-        const data: Omit<SpendReport, 'next'> = { series: [], unavailable: [] }
-        let cursor: SpendCursor | undefined
+      async *open(address, { signal }) {
         try {
-          do {
-            const result = await ctx.remote.spending.costPage(cursor)
-            if (signal.aborted) return
-            if (!result.ok) { yield result; return }
-            data.series.push(...result.value.series)
-            for (const id of result.value.unavailable) data.unavailable.push(id)
-            cursor = result.value.next ?? undefined
-          } while (cursor)
-          yield { ok: true, value: data }
+          const result = await readBill(billOfAddress(address), page, signal)
+          if (!signal.aborted) yield result
         } catch (error) {
           if (!signal.aborted) yield { ok: false, error: remoteErrorOf(error) ?? new RemoteError('gateway/internal', 'Cost history unavailable.', {}) }
         }
@@ -57,7 +47,7 @@ export function registerCosts(ctx: Context, controller: SpendingController, open
     const ledger = new CostLedgerStore()
     const layout = new CostLayoutController(ctx.configForms.get<CostLayout>('costs'))
     const stream = costStreamProvider(ledger, {
-      page: cursor => ctx.remote.spending.costPage(cursor),
+      page,
       session: id => ctx.remote.spending.sessionCost(id),
       stream: () => ctx.remote.$stream<SpendChange>({
         name: 'cost ledger changes',
@@ -68,7 +58,7 @@ export function registerCosts(ctx: Context, controller: SpendingController, open
       warn: (message, error) => { ctx.logger.warn(message, error) },
     })
     const inject = (): CostInjected => ({
-      hooks: { spending: controller.state, wallet: balance.history, costsOpen: open, ledger, layout },
+      hooks: { spending: controller.state, wallet: balance.history, ledger, layout },
       layoutWrites: {
         preset: id => layout.applyPreset(id),
         widgets: widgets => layout.setWidgets(widgets),
@@ -77,12 +67,11 @@ export function registerCosts(ctx: Context, controller: SpendingController, open
       },
       ledgerIndex: (window, scope) => ledger.index(window, scope),
       ledgerRows: () => ledger.rows(),
-      feedLedger: (series, unavailable) => { ledger.replaceAll(series, unavailable) },
+      feedLedger: (billingId, series, unavailable) => { ledger.replaceBill(billingId, series, unavailable) },
       inspectHistory: balance.inspectHistory,
-      closeCosts: () => { open.set(false) },
       showSession: (id) => {
         const workspace = ctx.get('uiWorkspace')
-        if (workspace) { open.set(false); workspace.openSession(id) }
+        if (workspace) workspace.openSession(id)
       },
       refreshLimits: controller.refresh,
       saveCsv: async (rows) => {
@@ -95,7 +84,7 @@ export function registerCosts(ctx: Context, controller: SpendingController, open
         }, 'download')
       },
     })
-    yield () => { layout.dispose(); open.set(false) }
+    yield () => { layout.dispose() }
     yield ctx.resources.register(provider)
     yield ctx.resources.register(stream)
     const history: ResourceProvider<'window-history'> = {
@@ -116,8 +105,5 @@ export function registerCosts(ctx: Context, controller: SpendingController, open
       name: 'conversation.view', id: 'costs', order: 20, locale: 'settings.account', inject,
       label: () => ctx.locale.bind('settings.account')('cost.title'),
     }, SessionCosts))
-    yield ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-      name: 'shell.overlay', id: 'costs', locale: 'settings.account', inject,
-    }, AccountCosts))
   })
 }

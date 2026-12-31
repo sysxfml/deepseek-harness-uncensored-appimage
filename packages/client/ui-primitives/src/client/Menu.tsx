@@ -7,7 +7,7 @@ import { MenuRow, menuIconColumns, renderMenuDecoration } from './MenuRow.tsx'
 import { SubmenuPanel } from './SubmenuPanel.tsx'
 import { usePointerGrace } from './pointer-grace.ts'
 import { isBehindModal } from './useModalLayer.ts'
-import { useOverlayPresence } from './useOverlayPresence.ts'
+import { OVERLAY_EXIT_MS, useOverlayPresence } from './useOverlayPresence.ts'
 import { observeComposition } from './keyboard-composition.ts'
 import { focusWithoutRing } from './focus.ts'
 import { touchModality } from './input-modality.ts'
@@ -306,10 +306,10 @@ export function Menu({ open, anchor, items = [], children, submenuBackLabel, sel
   const exitingRef = useRef(exiting)
   exitingRef.current = exiting
   const openRef = useRef(open)
-  const present = useOverlayPresence(open)
-  openRef.current = open
   const viewportMobileSheet = useMobileSheet()
   const mobileSheet = portal && viewportMobileSheet
+  const present = useOverlayPresence(open, mobileSheet ? OVERLAY_EXIT_MS.sheet : OVERLAY_EXIT_MS.menu)
+  openRef.current = open
   const sheetSwipe = useSheetSwipeDismiss({ enabled: mobileSheet && open && exiting === undefined, onClose, sheetRef: listRef })
   const submenu = useMenuSubmenu({
     open: open && exiting === undefined,
@@ -320,6 +320,10 @@ export function Menu({ open, anchor, items = [], children, submenuBackLabel, sel
     refocusAnchor,
     forcePage: mobileSheet,
   })
+  // Track parent-sheet return direction in mobile single-page mode for M3 Shared-Axis X back transition.
+  const prevSubmenuPage = useRef(submenu.page)
+  const returnedFromSubmenu = prevSubmenuPage.current && !submenu.page
+  prevSubmenuPage.current = submenu.page
   const submenuEvents = useRef<Pick<typeof submenu, 'contains' | 'activeList' | 'returnToParent'>>(submenu)
   submenuEvents.current = submenu
   const close = useRef(onClose)
@@ -343,17 +347,19 @@ export function Menu({ open, anchor, items = [], children, submenuBackLabel, sel
     return () => { element.style.setProperty('anchor-name', previous, priority) }
   })
   useEffect(() => {
-    if (!open || !portal || exiting !== undefined || anchorPoint !== undefined) return
+    if (!open || !portal || exiting !== undefined) return
     const currentAnchor = (): HTMLElement | null => returnFocus?.() ?? (anchorRef === undefined ? rootRef.current : anchorRef.current)
     const element = currentAnchor()
     if (element === null) return
     let dismissed = false
-    const visibility = mobileSheet || typeof IntersectionObserver === 'undefined' ? undefined : new IntersectionObserver((entries) => {
+    // A menu placed at a point stays where it was opened when its control scrolls away.
+    const tracksScroll = !mobileSheet && anchorPoint === undefined && typeof IntersectionObserver !== 'undefined'
+    const visibility = tracksScroll ? new IntersectionObserver((entries) => {
       const last = entries.at(-1)
       if (dismissed || last?.target !== element || last.isIntersecting || currentAnchor() !== element) return
       dismissed = true
       close.current()
-    })
+    }) : undefined
     visibility?.observe(element)
     const check = (): void => {
       const current = currentAnchor()
@@ -621,6 +627,7 @@ export function Menu({ open, anchor, items = [], children, submenuBackLabel, sel
       className={clsx(css.list, listClassName, dense && css.denseList, compact && css.compactList, css.scrollable, submenu.page && css.parentPage, portal && css.portal, mobileSheet && css.mobileSheet, side === 'top' && !portal && css.sideTop, align === 'end' && !portal && css.alignEnd)}
       style={cardStyle}
       data-mobile-sheet={mobileSheet ? 'true' : undefined}
+      data-submenu-return={mobileSheet && returnedFromSubmenu ? 'true' : undefined}
       data-anchor-side={portal && !mobileSheet ? side : undefined}
       data-anchor-align={portal && !mobileSheet ? align : undefined}
       data-match-anchor-width={portal && !mobileSheet && minWidthFromAnchor ? '' : undefined}
@@ -647,11 +654,12 @@ export function Menu({ open, anchor, items = [], children, submenuBackLabel, sel
       } : undefined}
       onPointerOver={(event) => { if (menuHoverAllowed(event)) submenu.collapseFrom(event) }}
       onFocus={submenu.collapseFrom}
+      {...(mobileSheet ? sheetSwipe : undefined)}
     >
       {/* Child cards anchor to this unscrolled box, which matches the card itself. */}
       {submenu.entry !== undefined && <span aria-hidden="true" className={css.submenuAnchor} style={{ anchorName: submenu.parentAnchor }} />}
       {mobileSheet && (
-        <div className={css.sheetChrome} data-sheet-drag="" {...sheetSwipe}>
+        <div className={css.sheetChrome} data-sheet-drag="">
           <div className={css.sheetHandle} aria-hidden="true" />
           {sheetTitle !== undefined && (
             <div className={css.sheetHeader}>

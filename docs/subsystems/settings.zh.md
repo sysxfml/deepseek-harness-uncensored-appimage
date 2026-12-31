@@ -312,6 +312,12 @@ createDocumentCheckpoint( label?: string, snapshotContent?: string, ): Promise<{
  */
 restoreDocumentCheckpoint(id: string): Promise<DocumentInspection>
 
+/** Delete a previously recorded configuration checkpoint.
+ * @param id - Checkpoint identifier to remove.
+ * @returns Updated checkpoint list newest first.
+ */
+deleteDocumentCheckpoint(id: string): Promise<DocumentCheckpoint[]>
+
 /** Read active plugin schemas and their live values.
  * @param options Whether a read strips schema-declared secret fields.
  * @returns Forms keyed by unique profile entry ids.
@@ -434,6 +440,15 @@ Host service backing the generated `ctx.remote.settings` namespace. Every remote
  * @throws RemoteError when the id is invalid, missing, cancelled, or rejected by validation.
  */
 @Remote async restoreSettingsCheckpoint(id: string, signal: AbortSignal): Promise<SettingsDocumentContentValue>
+
+/**
+ * Delete one recorded configuration checkpoint on the Host.
+ * @param id - checkpoint identifier returned by `readSettingsDocument` or `createSettingsCheckpoint`.
+ * @param signal - caller lifetime; checked before removing the checkpoint.
+ * @returns confirmation and the remaining checkpoint list.
+ * @throws RemoteError when the id is invalid, missing, cancelled, or removal fails.
+ */
+@Remote async deleteSettingsCheckpoint(id: string, signal: AbortSignal): Promise<SettingsDocumentCheckpointDeleteValue>
 ```
 
 Source: [`packages/api/settings-controller/src/index.ts`](../../packages/api/settings-controller/src/index.ts)
@@ -491,9 +506,10 @@ async forgetSession(sessionId: SessionId, retainUsage: boolean = false): Promise
 /**
  * Read request-level costs for the application owner. Each page contains at most 500 rows.
  * @param cursor - Resume a previous read at the named session and local offset.
+ * @param billingId - Read only the conversations charged to this bill; every stored conversation when omitted.
  * @returns Price estimates grouped by billing conversation, the next cursor, and unreadable session ids.
  */
-@Remote async costPage(cursor?: SpendCursor): Promise<SpendReport>
+@Remote async costPage(cursor?: SpendCursor, billingId?: SessionId): Promise<SpendReport>
 
 /**
  * Read one conversation's priced rows for an incremental refresh.
