@@ -11,9 +11,9 @@
 
 **更自由的探索未至之境**
 
-[![正式版](https://img.shields.io/badge/%E6%AD%A3%E5%BC%8F%E7%89%88-2026.12.25.0-2563EB?style=flat-square)](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.25.0) ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-0F172A?style=flat-square) ![架构](https://img.shields.io/badge/%E6%9E%B6%E6%9E%84-x64%20%C2%B7%20arm64-334155?style=flat-square) [![基于](https://img.shields.io/badge/%E5%9F%BA%E4%BA%8E-DeepSeek%20Harness%200.4.0--rc.2-15803D?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.2) [![许可](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0--or--later-A16207?style=flat-square)](LICENSE)
+[![正式版](https://img.shields.io/badge/%E6%AD%A3%E5%BC%8F%E7%89%88-2026.12.31.0-2563EB?style=flat-square)](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.31.0) ![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-0F172A?style=flat-square) ![架构](https://img.shields.io/badge/%E6%9E%B6%E6%9E%84-x64%20%C2%B7%20arm64-334155?style=flat-square) [![基于](https://img.shields.io/badge/%E5%9F%BA%E4%BA%8E-DeepSeek%20Harness%200.4.0--rc.2-15803D?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.2) [![许可](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-GPL--3.0--or--later-A16207?style=flat-square)](LICENSE)
 
-[四种模式](#四种模式) · [桌面更新中心](#桌面独立更新中心) · [模型来源提示](#模型来源与安全围栏提示) · [辅助模型](#辅助模型) · [多目录工作区](#多目录工作区) · [会话搜索](#会话全文搜索) · [旁问与随问](#旁问与随问) · [余额与限额](#余额与额度限制) · [费用面板](#费用面板) · [跨对话记忆](#跨对话记忆) · [使用手册](docs/user/guide/dshu.md) · [Android 版](apps/android/README.zh.md) · [下载](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.25.0) · [本 fork](#本-forklinux-x64-appimage)
+[四种模式](#四种模式) · [桌面更新中心](#桌面独立更新中心) · [模型来源提示](#模型来源与安全围栏提示) · [辅助模型](#辅助模型) · [多目录工作区](#多目录工作区) · [会话搜索](#会话全文搜索) · [旁问与随问](#旁问与随问) · [余额与限额](#余额与额度限制) · [费用面板](#费用面板) · [跨对话记忆](#跨对话记忆) · [使用手册](docs/user/guide/dshu.md) · [Android 版](apps/android/README.zh.md) · [下载](https://github.com/Water-Run/deepseek-harness-uncensored/releases/tag/v2026.12.31.0) · [本 fork](#本-forklinux-x64-appimage)
 
 </div>
 
@@ -373,16 +373,17 @@ https://github.com/user-attachments/assets/69f74147-3377-461c-8ec2-17169bd3ba71
 | [Android 版](apps/android/README.zh.md) | 三个面板、内置 Fedora、键盘输入、备份更新和自行构建 |
 | [模型配置](docs/user/guide/providers.zh.md) | 模型提供方、凭据与自定义接口 |
 | [模式资料](packages/client/ui-mode-materials/README.zh.md) · [REA 接入](packages/mcp/rea/README.zh.md) | 专项功能的技术说明 |
-| [本版验收记录](.agents/requirements/2026-12-25-release-acceptance.md) · [开发清单](.agents/TODO.md) | 发行验收和后续计划 |
+| [发布前复核](.agents/requirements/2026-12-31-release-readiness.md) · [开发清单](.agents/TODO.md) | 发行验收和后续计划 |
 | [反馈问题](https://github.com/Water-Run/deepseek-harness-uncensored/issues/new/choose) | 缺陷报告与功能建议 |
+| [参与贡献](CONTRIBUTING.zh.md) | 欢迎提交 PR：流程、检查和署名方式 |
 
 ## 版本基线
 
 | 组成 | 版本 |
 | --- | --- |
-| DSHU 正式版 | `2026.12.25.0` |
+| DSHU 正式版 | `2026.12.31.0` |
 | DeepSeek Harness | [`0.4.0-rc.2`，按项适配](kernel/0.4.0-rc.2/review.md) |
-| 提示词基线 | dsh-purge Community `v1.9.11` |
+| 提示词基线 | dsh-purge Community `v1.9.12` |
 | REA / Kuna | REA `7.2.0` · Kuna `1.1000` |
 | 内置参考文本 | PayloadsAllTheThings `144` 篇 · Seep `345` 篇 |
 
@@ -398,11 +399,11 @@ DSHU 支持赞助。你可以通过 [爱发电（ifdian.net/a/WaterRun）](https
 
 [视频制作与素材](https://github.com/Water-Run/ft)
 
-**[DSHU 贡献者](CONTRIBUTORS.md)**　[Water-Run](https://github.com/Water-Run) · [kanhuiji100](https://github.com/Water-Run/deepseek-harness-uncensored/pull/27) · [byJoey](https://github.com/Water-Run/deepseek-harness-uncensored/pull/44) · [Kazusa1085](https://github.com/Water-Run/deepseek-harness-uncensored/pull/55) · [NightSay2002](https://github.com/Water-Run/deepseek-harness-uncensored/pull/63)
+**[DSHU 贡献者](CONTRIBUTORS.md)**　[Water-Run](https://github.com/Water-Run) · [kanhuiji100](https://github.com/Water-Run/deepseek-harness-uncensored/pull/27) · [byJoey](https://github.com/Water-Run/deepseek-harness-uncensored/pull/44) · [Kazusa1085](https://github.com/Water-Run/deepseek-harness-uncensored/pull/55) · [NightSay2002](https://github.com/Water-Run/deepseek-harness-uncensored/pull/63) · [Xiaobocm](https://github.com/Water-Run/deepseek-harness-uncensored/pull/85)
 
 - **DeepSeek**：提供原始的 DeepSeek Harness 和鲸鱼轮廓，DSHU 图标在此基础上改为黑底。上游代码保留 [MIT 许可](LICENSES/deepseek-harness-MIT.txt)。
 - **小杨（YuJunZhiXue）**：[dsh-purge](https://github.com/YuJunZhiXue/dsh-purge) 的原作者，提供破甲提示词的初代实现。DSHU 沿用其 MIT 历史版本并保留[原许可](LICENSES/dsh-purge-MIT.txt)。
-- **kingcharleslzy-ai 与 dsh-purge 社区贡献者**：[dsh-purge Community](https://github.com/kingcharleslzy-ai/dsh-purge) 维护社区版。DSHU 使用 [v1.9.11](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.9.11) 的默认提示词与核心片段，保留 MIT 许可。
+- **kingcharleslzy-ai 与 dsh-purge 社区贡献者**：[dsh-purge Community](https://github.com/kingcharleslzy-ai/dsh-purge) 维护社区版。DSHU 使用 [v1.9.12](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.9.12) 的默认提示词与核心片段，保留 MIT 许可。
 - **JeffKeeping**：[dsh-purge-plus](https://github.com/JeffKeeping/dsh-purge-plus) 提供历史提示词的补充参考。
 - **morluto**：维护 [REA](https://github.com/morluto/rea)。DSHU 内置版本保留其 MIT 许可和第三方声明。
 - **Noelo-Lab**：维护 [Kuna](https://github.com/Noelo-Lab/kuna) 反编译器。桌面版随包提供 `1.1000`，保留 Apache-2.0 许可与 `NOTICE`。
@@ -412,6 +413,7 @@ DSHU 支持赞助。你可以通过 [爱发电（ifdian.net/a/WaterRun）](https
 - **Fedora Project**：[Fedora Linux 45](https://fedoraproject.org/misc/) 是 Android 版内置的系统。
 - **Hai Zhang 与贡献者**：Android 版文件浏览器的目录导航、排序和多选改自 [Material Files](https://github.com/zhanghai/MaterialFiles)，保留 GPL-3.0-or-later 许可。
 - **Rosemoe 与贡献者**：Android 版的代码编辑使用 [Sora Editor](https://github.com/Rosemoe/sora-editor)，保留 LGPL-2.1-or-later 许可。Android 版的其余组件见[第三方声明](apps/android/NOTICES.md)。
+- **ccch1mneyyy**：[DSH Go](https://github.com/ccch1mneyyy/dsh-Go)（AGPL-3.0）是 DeepSeek Harness 的社区移动端，其手机操控能力是 DSHU 计划引入的 Mobile Use 的参考来源。DSHU 不使用其名称、标志和吉祥物。
 - **其他组件**：GitHub 标志来自 [Octicons](https://github.com/primer/octicons)，保留 [MIT 许可](packages/client/ui-settings-account/GITHUB-MARK-LICENSE.txt)；完整清单见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 DSHU 以 [GPL-3.0-or-later](LICENSE) 发布，上游和第三方组件保留各自的许可与署名。
